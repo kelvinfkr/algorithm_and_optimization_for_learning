@@ -1,0 +1,133 @@
+%========================================
+\section{第零点：课程总述}
+%========================================
+
+\begin{blackboard}[这门课讲什么]
+本课程讲\textbf{凸优化}与\textbf{非线性优化}，但目标不是重复一本教科书，而是把经典优化理论一路推到\textbf{今天训练大模型时真正遇到的优化问题}：
+\begin{itemize}
+  \item \textbf{经典基础}：复杂性边界、凸性、对偶与 KKT、单纯形与内点法、梯度类方法的收敛性；
+  \item \textbf{随机优化}：梯度噪声、\textbf{噪声地板}（noise floor）、\textbf{临界 batch size}（critical batch size）；
+  \item \textbf{参数化与迁移}：$\mu$P 与\textbf{学习率跨宽度迁移}；
+  \item \textbf{训练动力学}：warmup、稳定期、退火/衰减等\textbf{不同训练阶段}的行为；
+  \item \textbf{现代优化器}：Adam 系、\textbf{Muon}（矩阵正交化更新）、\textbf{MoE} 的优化特点（路由、负载均衡、稀疏梯度）；
+  \item \textbf{神经网络优化理论}：损失地貌、Hessian 谱、Edge of Stability、隐式偏好等。
+\end{itemize}
+\end{blackboard}
+
+\subsection{课程地图}
+
+\begin{center}
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  node distance=0.55cm and 0.6cm,
+  stage/.style={rectangle, rounded corners=3pt, draw=#1!80!black, fill=#1!12, thick,
+                minimum width=3.6cm, minimum height=1.05cm, align=center, font=\small},
+  head/.style={font=\bfseries\small, text=#1!70!black},
+  arr/.style={-{Stealth[length=2.5mm]}, thick, black!65}
+]
+% 第一列：基础
+\node[head=myblue] (h1) {一、优化的边界与凸性};
+\node[stage=myblue, below=0.25cm of h1] (a1) {优化是复杂的\\图灵机 · P vs NP · 算法思想};
+\node[stage=myblue, below=of a1] (a2) {凸优化基础\\为什么凸是“简单”的};
+\node[stage=myblue, below=of a2] (a3) {单纯形法 · 内点法};
+\node[stage=myblue, below=of a3] (a4) {Lagrange · KKT\\原始对偶 · 对偶间隙};
+
+% 第二列：非线性与随机
+\node[head=mygreen, right=2.2cm of h1] (h2) {二、非线性与随机优化};
+\node[stage=mygreen, below=0.25cm of h2] (b1) {梯度下降 · Newton\\条件数与预条件};
+\node[stage=mygreen, below=of b1] (b2) {SGD 与动量\\非凸收敛};
+\node[stage=mygreen, below=of b2] (b3) {噪声地板\\学习率 × batch 的权衡};
+\node[stage=mygreen, below=of b3] (b4) {临界 batch size\\数据并行的极限};
+
+% 第三列：大模型优化
+\node[head=myorange, right=2.2cm of h2] (h3) {三、大模型时代的优化};
+\node[stage=myorange, below=0.25cm of h3] (c1) {自适应与矩阵优化器\\Adam · Muon};
+\node[stage=myorange, below=of c1] (c2) {$\mu$P 参数化\\学习率跨宽度迁移};
+\node[stage=myorange, below=of c2] (c3) {训练阶段动力学\\warmup · 稳定 · 衰减};
+\node[stage=myorange, below=of c3] (c4) {MoE 的优化特点\\路由 · 负载均衡};
+
+% 第四列：理论与实践
+\node[head=mypurple, right=2.2cm of h3] (h4) {四、理论与实践闭环};
+\node[stage=mypurple, below=0.25cm of h4] (d1) {神经网络优化理论\\地貌 · Hessian · EoS};
+\node[stage=mypurple, below=of d1] (d2) {小测\\（15 分）};
+\node[stage=mypurple, below=of d2] (d3) {大作业竞赛\\（30 分）};
+\node[stage=mypurple, below=of d3] (d4) {期末考试\\（55 分）};
+
+\foreach \x/\y in {a1/a2,a2/a3,a3/a4,b1/b2,b2/b3,b3/b4,c1/c2,c2/c3,c3/c4,d1/d2,d2/d3,d3/d4}
+  \draw[arr] (\x) -- (\y);
+\draw[arr] (a4.east) to[out=0,in=180] (b1.west);
+\draw[arr] (b4.east) to[out=0,in=180] (c1.west);
+\draw[arr] (c4.east) to[out=0,in=180] (d1.west);
+\end{tikzpicture}}
+\end{center}
+
+\begin{insight}[一条主线]
+整门课只有一个问题：\textbf{给定一个结构，最好的迭代算法是什么，它能快到什么程度？}
+\begin{itemize}
+  \item 第一点告诉我们：没有结构，优化可以难到不可计算；
+  \item 凸性是最重要的结构：它让“局部最优 = 全局最优”，并给出可验证的最优性证书（对偶）；
+  \item 深度学习不是凸的，但它有\textbf{另一种结构}：高维、随机、过参数化、矩阵参数、可以按宽度缩放。噪声地板、临界 batch size、$\mu$P、Muon 都是在利用这些结构。
+\end{itemize}
+\end{insight}
+
+\subsection{三条贯穿全课的暗线}
+
+\begin{center}
+\begin{tabular}{p{2.6cm}p{5.4cm}p{6.2cm}}
+\toprule
+\textbf{暗线} & \textbf{经典优化中的形态} & \textbf{大模型训练中的形态} \\
+\midrule
+对偶 / 证书 & Lagrange 乘子、KKT、对偶间隙 & 约束训练、路由负载均衡的乘子、RL 中的约束 \\
+几何 / 预条件 & 条件数、Newton、内点法的障碍几何 & Adam 对角预条件、Muon 的谱范数最速下降、$\mu$P \\
+随机 / 噪声 & 随机梯度、方差—偏差 & 噪声地板、临界 batch size、学习率衰减阶段 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{考核方式}
+
+\begin{center}
+\begin{tikzpicture}
+\pie[radius=2.0, text=legend, color={myblue!60, myorange!70, mygreen!60}]
+  {55/期末考试, 30/大作业竞赛, 15/小测}
+\end{tikzpicture}
+\end{center}
+
+\begin{keypoint}[成绩构成]
+\begin{center}
+\begin{tabular}{lcl}
+\toprule
+项目 & 占比 & 说明 \\
+\midrule
+期末考试 & 55\% & 覆盖全部讲授内容：推导、证明、算法分析 \\
+小测 & 15\% & 课堂随堂小测，检查每讲核心概念 \\
+大作业竞赛 & 30\% & 分组 GPU 训练竞赛，\textbf{由助教详细说明} \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{keypoint}
+
+\begin{experiment}[大作业竞赛（助教介绍）]
+\textbf{形式概要}：分组参赛；课题组提供 baseline 及训练日志；各组在\textbf{相同模型规模、相同训练步数}下，通过调整超参数、优化器、架构或数据配方，比较最终 loss。
+\vspace{0.3em}
+
+\textbf{助教将介绍}：
+\begin{itemize}[leftmargin=1.5em]
+  \item 分组方式与报名时间；
+  \item 算力配额、提交次数与排队规则；
+  \item 评分细则（排名分 + 报告分）与截止日期；
+  \item baseline 代码、日志与环境说明。
+\end{itemize}
+\vspace{0.3em}
+\textbf{建议}：竞赛中真正有效的手段，几乎都对应课上讲的某个概念——学习率与 batch 的权衡（噪声地板 / 临界 batch size）、$\mu$P 的超参迁移、学习率调度的阶段动力学、Muon 等矩阵优化器。
+\end{experiment}
+
+\begin{blackboard}[本讲路线]
+\begin{enumerate}
+  \item \textbf{优化是复杂的}：图灵机、停机问题、P 与 NP；算法思想与优化不分家。
+  \item \textbf{凸优化基础}：为什么凸优化是简单的；单纯形法与内点法如何求解。
+  \item \textbf{Lagrange 乘子与 KKT}：对偶、原始对偶方法与对偶间隙。
+\end{enumerate}
+\end{blackboard}
+
+\newpage

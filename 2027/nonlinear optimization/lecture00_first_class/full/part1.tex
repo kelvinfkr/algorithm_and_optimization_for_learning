@@ -1,0 +1,1337 @@
+%========================================
+% 第一点：优化是复杂的
+%========================================
+\section{优化是复杂的：从图灵机到 P vs NP}
+
+\begin{blackboard}[本节逻辑线]
+\begin{enumerate}[leftmargin=2em]
+    \item \textbf{统一框架}：一切优化问题都可以写成 $\min_x f(x)\ \text{s.t.}\ x\in\mathcal{X}$。
+    \item \textbf{看起来简单 $\neq$ 真的简单}：TSP、背包、SAT 一句话就能讲清楚，却可能极难。
+    \item \textbf{什么是“算”}：图灵机把“算法”形式化。
+    \item \textbf{第一重边界——不可计算}：停机问题；哥德巴赫猜想 $=$ 一个程序会不会停机。
+    \item \textbf{第二重边界——太慢}：P、NP、NP-完全、归约、Cook--Levin；3-SAT 难而 2-SAT 易。
+    \item \textbf{上限--下限框架}：上限是不可能，下限是暴力枚举，科研 $=$ 在中间发现结构。
+    \item \textbf{算法思想}：贪心、动态规划、分治、松弛、随机化——算法与优化不分家。
+    \item \textbf{过渡}：凸性是优化中最重要、最“值钱”的结构。
+\end{enumerate}
+\end{blackboard}
+
+%----------------------------------------
+\subsection{优化问题的一般形式}
+%----------------------------------------
+
+\begin{blackboard}[统一框架]
+优化问题的一般形式：
+\[
+    \min_{x}\ f(x)\qquad \text{s.t.}\quad x\in\mathcal{X}.
+\]
+\begin{itemize}
+    \item $x$：决策变量（可以是向量、矩阵、函数、策略、神经网络权重……）；
+    \item $f$：目标函数（要最小化的东西：损失、代价、距离、负奖励）；
+    \item $\mathcal{X}$：可行域（约束条件）。
+\end{itemize}
+我们真正关心的不只是“最优解 $x^\star$ 是什么”，而是三个问题：
+\textbf{能不能求出来？要多久？“足够好”的解能不能更快地拿到？}
+\end{blackboard}
+
+\begin{blackboard}[同一个框架，截然不同的结构]
+\textbf{机器学习}（经验风险最小化）：
+\[
+    \min_{\theta}\ \frac1n\sum_{i=1}^n \ell\big(f_\theta(x_i),y_i\big)+\lambda R(\theta).
+\]
+\textbf{资源分配}（线性规划）：$\max_x c^\top x$ s.t. $Ax\le b,\ x\ge 0$；\quad \textbf{强化学习}：$\max_\pi \mathbb{E}_{\tau\sim\pi}[\sum_t\gamma^t r_t]$。
+
+\textbf{组合优化}（旅行商 TSP）：
+\[
+    \min_{\sigma\in S_n}\ \sum_{i=1}^{n} d\big(c_{\sigma(i)},c_{\sigma(i+1)}\big),\qquad \sigma(n+1)=\sigma(1).
+\]
+\textbf{共同点}：都是优化问题。\textbf{不同点}：结构天差地别——有的多项式时间可解，有的 NP-难，有的甚至不可计算。
+\end{blackboard}
+
+%----------------------------------------
+\subsection{看起来简单，其实可能很难}
+%----------------------------------------
+
+\begin{example}[旅行商问题 TSP]
+给定 $n$ 个城市及两两距离，求访问每个城市恰好一次并回到起点的最短环游。
+四个城市 $A(1,1),B(4,1),C(4,3),D(1,3)$，固定从 $A$ 出发，暴力枚举 $(n-1)!=6$ 条路线：
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+路线 & 计算 & 总长 \\
+\midrule
+$A\to B\to C\to D\to A$ & $3+2+3+2$ & $10$（最优）\\
+$A\to B\to D\to C\to A$ & $3+3.6+3+3.6$ & $13.2$\\
+$A\to C\to B\to D\to A$ & $3.6+2+3.6+2$ & $11.2$\\
+$A\to C\to D\to B\to A$ & $3.6+3+3.6+3$ & $13.2$\\
+$A\to D\to B\to C\to A$ & $2+3.6+2+3.6$ & $11.2$\\
+$A\to D\to C\to B\to A$ & $2+3+2+3$ & $10$（最优，对称）\\
+\bottomrule
+\end{tabular}
+\end{center}
+$n=4$ 时一眼就能算完；但 $n=20$ 时 $19!\approx 1.2\times10^{17}$，每秒检查 $10^9$ 条路线也要好几年。
+\end{example}
+
+\begin{example}[0-1 背包]
+$n$ 件物品，重量 $w_i$、价值 $v_i$，背包容量 $W$：
+\[
+    \max_{x\in\{0,1\}^n}\ \sum_i v_i x_i\qquad\text{s.t.}\ \sum_i w_i x_i\le W.
+\]
+只差一个“$x_i$ 必须是整数”：若允许 $x_i\in[0,1]$，按“性价比” $v_i/w_i$ 贪心装就是最优（这是一个 LP）；一旦要求 $x_i\in\{0,1\}$，问题就是 NP-难的。
+\end{example}
+
+\begin{example}[SAT：布尔可满足性]
+给定布尔公式，例如
+\[
+    \varphi=(x_1\vee\neg x_2)\wedge(x_2\vee x_3)\wedge(\neg x_1\vee\neg x_3),
+\]
+问是否存在赋值使 $\varphi$ 为真。尝试 $x_1=1,x_2=1,x_3=0$：三个子句分别为 $1,1,1$，可满足。
+\textbf{验证}一个赋值只需 $O(m)$；但\textbf{找到}一个赋值，最坏情况下目前只知道近乎 $2^n$ 的枚举。
+\end{example}
+
+\begin{complexitybox}[增长速度对比]
+\begin{center}
+\begin{tabular}{rrrrr}
+\toprule
+$n$ & $n^2$ & $n^3$ & $2^n$ & $n!$ \\
+\midrule
+10 & 100 & 1000 & 1024 & $3.6\times10^6$ \\
+20 & 400 & 8000 & $10^6$ & $2.4\times10^{18}$ \\
+50 & 2500 & 125000 & $10^{15}$ & $3\times10^{64}$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+直觉：$O(n^k)$ 是“可行”的，$O(2^n)$、$O(n!)$ 是“不可行”的。
+\end{complexitybox}
+
+\begin{insight}[为什么要先讲“难”]
+这些问题都能用一句话描述、几行代码验证，但求解难度可以差出指数甚至无穷。要回答“这个问题能不能优化好”，我们必须先回答一个更根本的问题：\textbf{什么叫“算”？}
+\end{insight}
+
+%----------------------------------------
+\subsection{什么是“计算”：图灵机}
+%----------------------------------------
+
+\begin{blackboard}[图灵的回答（1936）]
+直觉上，“算法”是一系列明确的步骤，机械地执行，最终给出答案。但“明确”“机械”如何定义？一定能给出答案吗？
+图灵用一个极简的机器来定义计算：
+\begin{enumerate}
+    \item \textbf{纸带}：无限长，每格存一个符号（$0$ 或 $1$）；
+    \item \textbf{读写头}：指向当前格子，可读、写、左移、右移；
+    \item \textbf{状态}：有限个状态 $q_1,q_2,\dots$。
+\end{enumerate}
+程序就是\textbf{转移函数}：
+\[
+    \delta(\text{当前状态},\ \text{读到的符号})=(\text{写入符号},\ \text{移动方向},\ \text{新状态}).
+\]
+\end{blackboard}
+
+\begin{example}[一个 3 状态图灵机]
+字母表 $\{0,1\}$，状态 $q_1$（起始）、$q_2$、$q_3$；R/L/H 表示右移/左移/停机。
+\begin{center}
+\begin{tabular}{c|cc}
+\toprule
+ & 读 $0$ & 读 $1$\\
+\midrule
+$q_1$ & $1,\ R,\ q_2$ & $1,\ R,\ q_1$\\
+$q_2$ & $0,\ L,\ q_3$ & $1,\ R,\ q_2$\\
+$q_3$ & $0,\ H$ & $0,\ H$\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}
+    \item $q_1$：向右扫描，跳过所有 $1$；遇到 $0$ 时写成 $1$，进入 $q_2$；
+    \item $q_2$：继续向右跳过所有 $1$；遇到 $0$ 时左移，进入 $q_3$；
+    \item $q_3$：把当前格写成 $0$，停机。
+\end{itemize}
+初始纸带 \texttt{0011110111000}，读写头在位置 2，状态 $q_1$。
+
+\begin{center}
+\begin{tikzpicture}[scale=0.55, every node/.style={font=\small}]
+    % 定义一个画纸带的过程
+    \newcommand{\tape}[3]{% y, string-list, head position
+        \foreach \s [count=\i from 0] in {#2} {
+            \draw (\i, #1) rectangle ++(1,0.8);
+            \node at (\i+0.5, #1+0.4) {\s};
+        }
+        \draw[-{Stealth}, thick, myred] (#3+0.5, #1-0.55) -- (#3+0.5, #1-0.05);
+    }
+    \node[left] at (-0.3, 0.4) {$t=0$};
+    \tape{0}{0,0,1,1,1,1,0,1,1,1,0,0,0}{2}
+    \node[myred] at (2.5,-0.9) {$q_1$};
+    \node[left] at (-0.3, -2.1) {$t=4$};
+    \tape{-2.5}{0,0,1,1,1,1,0,1,1,1,0,0,0}{6}
+    \node[myred] at (6.5,-3.4) {$q_1$ 读 $0$};
+    \node[left] at (-0.3, -4.6) {$t=8$};
+    \tape{-5}{0,0,1,1,1,1,1,1,1,1,0,0,0}{10}
+    \node[myred] at (10.5,-5.9) {$q_2$ 读 $0$};
+    \node[left] at (-0.3, -7.1) {$t=9$};
+    \tape{-7.5}{0,0,1,1,1,1,1,1,1,1,0,0,0}{9}
+    \node[myred] at (9.5,-8.4) {$q_3$ 读 $1$};
+    \node[left] at (-0.3, -9.6) {停机};
+    \tape{-10}{0,0,1,1,1,1,1,1,1,0,0,0,0}{9}
+    \node[myred] at (9.5,-10.9) {H};
+\end{tikzpicture}
+\end{center}
+
+\begin{center}
+\begin{tabular}{ccccl}
+\toprule
+$t$ & 位置 & 状态 & 读到 & 动作\\
+\midrule
+0--3 & 2--5 & $q_1$ & 1 & 写 1，右移，保持 $q_1$\\
+4 & 6 & $q_1$ & 0 & 写 1，右移，转 $q_2$\\
+5--7 & 7--9 & $q_2$ & 1 & 写 1，右移，保持 $q_2$\\
+8 & 10 & $q_2$ & 0 & 写 0，左移，转 $q_3$\\
+9 & 9 & $q_3$ & 1 & 写 0，停机\\
+\bottomrule
+\end{tabular}
+\end{center}
+最终纸带 \texttt{0011111110000}：位置 6 由 $0\to1$，位置 9 由 $1\to0$——这台机器把两段 $1$ 拼接了起来（一元加法 $4+3=7$）。
+\end{example}
+
+\begin{definition}[图灵机的形式定义 $\bigstar$]
+一台（确定性）图灵机是七元组
+\[M=(Q,\Sigma,\Gamma,\delta,q_0,q_{\text{acc}},q_{\text{rej}}):\]
+\begin{itemize}
+    \item $Q$：有限状态集；$q_0\in Q$ 为起始状态，$q_{\text{acc}},q_{\text{rej}}$ 为接受/拒绝（停机）状态；
+    \item $\Sigma$：输入字母表；$\Gamma\supseteq\Sigma\cup\{\sqcup\}$：纸带字母表（含空白符 $\sqcup$）；
+    \item $\delta:Q\times\Gamma\to Q\times\Gamma\times\{L,R\}$：转移函数。
+\end{itemize}
+一个\textbf{格局}（configuration）是三元组（当前状态，纸带内容，读写头位置）。计算就是格局序列 $C_0\to C_1\to C_2\to\cdots$，每一步由 $\delta$ 唯一确定；到达 $q_{\text{acc}}$ 或 $q_{\text{rej}}$ 即停机。
+\textbf{时间复杂度}：输入长度为 $n$ 时最多走的步数 $T(n)$。
+\end{definition}
+
+\begin{blackboard}[逐步执行轨迹（完整版）]
+仍以上面的 3 状态机为例，初始纸带 \texttt{0011110111000}、读写头位置 2、状态 $q_1$：
+\begin{center}
+\small
+\begin{tabular}{cccccl}
+\toprule
+$t$ & 位置 & 状态 & 读 & 写 / 移动 / 新状态 & 纸带（下划线为读写头）\\
+\midrule
+0 & 2 & $q_1$ & 1 & 1 / R / $q_1$ & \texttt{00\underline{1}1110111000}\\
+1 & 3 & $q_1$ & 1 & 1 / R / $q_1$ & \texttt{001\underline{1}110111000}\\
+2 & 4 & $q_1$ & 1 & 1 / R / $q_1$ & \texttt{0011\underline{1}10111000}\\
+3 & 5 & $q_1$ & 1 & 1 / R / $q_1$ & \texttt{00111\underline{1}0111000}\\
+4 & 6 & $q_1$ & 0 & 1 / R / $q_2$ & \texttt{001111\underline{0}111000}\\
+5 & 7 & $q_2$ & 1 & 1 / R / $q_2$ & \texttt{0011111\underline{1}11000}\\
+6 & 8 & $q_2$ & 1 & 1 / R / $q_2$ & \texttt{00111111\underline{1}1000}\\
+7 & 9 & $q_2$ & 1 & 1 / R / $q_2$ & \texttt{001111111\underline{1}000}\\
+8 & 10 & $q_2$ & 0 & 0 / L / $q_3$ & \texttt{0011111111\underline{0}00}\\
+9 & 9 & $q_3$ & 1 & 0 / H & \texttt{001111111\underline{1}000}\\
+停 & 9 & -- & -- & -- & \texttt{001111111\underline{0}000}\\
+\bottomrule
+\end{tabular}
+\end{center}
+\textbf{读法}：机器从不“理解”加法，它只是机械地查表。可正是这种机械性，让“算法”成为一个精确的数学对象——可以计数步数、可以讨论它会不会停。
+\end{blackboard}
+
+\begin{insight}[为什么图灵机“足够”]
+图灵机只有三样东西：\textbf{无限存储}（纸带）、\textbf{条件分支}（根据状态和符号决定动作）、\textbf{循环}（可以回到之前的状态）。这三点足以模拟任何算法的“读—判断—写—移动”过程。现代 CPU 的取指—译码—执行循环，本质上就是一台带随机访问内存的图灵机。
+\end{insight}
+
+\begin{keypoint}[Church--Turing 论题]
+任何“可计算”的问题，都可以用图灵机计算。Python、C++、$\lambda$ 演算、递归函数、Post 系统、生命游戏……能算的东西完全一样。图灵机是计算的“通用货币”：我们用它定义\textbf{什么是可计算的}，以及\textbf{计算要花多少步}。
+\end{keypoint}
+
+%----------------------------------------
+\subsection{第一重边界：停机问题}
+%----------------------------------------
+
+我们的例子跑 10 步就停机了。但是否所有图灵机都会停机？更进一步——能否\textbf{预先判断}一台机器会不会停机？
+
+\begin{definition}[停机问题]
+给定图灵机 $M$ 和输入 $x$，判断 $M$ 在 $x$ 上是否停机：
+\[
+    \mathrm{HALT}(M,x)=\begin{cases}1,& M(x)\ \text{停机},\\ 0,& M(x)\ \text{永不停机}.\end{cases}
+\]
+\end{definition}
+
+\begin{theorem}[图灵，1936]
+不存在图灵机能对所有 $(M,x)$ 正确计算 $\mathrm{HALT}(M,x)$。
+\end{theorem}
+
+\begin{proof}[对角化证明]
+\textbf{Step 1（反证）}：假设存在永远正确的“万能预测器” $H$。
+
+\textbf{Step 2（构造“反着来”的机器 $D$）}：输入一台机器的编码 $M$，
+\begin{itemize}
+    \item 运行 $H(M,M)$（让程序以自己的代码为输入）；
+    \item 若 $H(M,M)=1$（预测 $M(M)$ 停机），则 $D$ 进入死循环；
+    \item 若 $H(M,M)=0$（预测 $M(M)$ 不停机），则 $D$ 立即停机。
+\end{itemize}
+
+\textbf{Step 3（考察 $D(D)$）}：
+\begin{itemize}
+    \item 若 $D(D)$ 停机，则 $H(D,D)=1$，按 $D$ 的规则 $D(D)$ 应死循环，矛盾；
+    \item 若 $D(D)$ 不停机，则 $H(D,D)=0$，按 $D$ 的规则 $D(D)$ 应立即停机，矛盾。
+\end{itemize}
+
+\textbf{Step 4}：两种情况都矛盾，故 $H$ 不存在。
+\end{proof}
+
+\begin{insight}[对角化]
+构造一个永远与预测结果相反的程序，让预测器在“自我预测”时必然失败。这与 Cantor 证明实数不可数、哥德尔不完备性定理是同一个思想。
+\end{insight}
+
+%----------------------------------------
+\subsection{数学证明就是停机：哥德巴赫猜想}
+%----------------------------------------
+
+\begin{blackboard}[哥德巴赫猜想的“图灵机”]
+\textbf{哥德巴赫猜想}（1742）：每个大于 2 的偶数都能写成两个素数之和。
+$4=2+2,\ 6=3+3,\ 8=3+5,\ 10=3+7=5+5,\ \dots$
+
+把它写成一个程序：
+\begin{lstlisting}
+def is_prime(n):
+    if n < 2: return False
+    for i in range(2, int(n**0.5) + 1):
+        if n % i == 0: return False
+    return True
+
+def check_goldbach(n):
+    """偶数 n 能否写成两个素数之和"""
+    for p in range(2, n):
+        if is_prime(p) and is_prime(n - p):
+            return True
+    return False
+
+n = 4
+while True:
+    if not check_goldbach(n):
+        print(f"反例: {n}")
+        break        # 停机!
+    n += 2
+# 若没有反例, 永远运行...
+\end{lstlisting}
+\begin{itemize}
+    \item 猜想为假 $\Rightarrow$ 存在反例 $\Rightarrow$ 程序停机；
+    \item 猜想为真 $\Rightarrow$ 没有反例 $\Rightarrow$ 程序永不停机。
+\end{itemize}
+\[
+    \boxed{\ \text{证明哥德巴赫猜想}\iff\text{判定这个程序是否停机}\ }
+\]
+\end{blackboard}
+
+\begin{keypoint}[一般原理：证明就是停机]
+任何形如“对所有 $n$，可机械检验的性质 $P(n)$ 成立”的命题（$\Pi_1$ 命题），都等价于“枚举 $n$、遇到反例就停”的程序\textbf{不停机}。黎曼猜想、Collatz 猜想、ZFC 一致性都可以这样编码。
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+猜想 & 对应程序的状态 \\
+\midrule
+费马大定理 & 已证明（1995）——程序不停机\\
+四色定理 & 已证明（1976）——程序不停机\\
+哥德巴赫猜想 & 未解决——不知道是否停机\\
+黎曼猜想 & 未解决——不知道是否停机\\
+\bottomrule
+\end{tabular}
+\end{center}
+若停机问题可判定，所有这些猜想都能被“自动证明”。停机问题不可判定，于是存在\textbf{原则上无法被算法解决}的问题——这是优化的\textbf{第一重上限}。
+\end{keypoint}
+
+\begin{blackboard}[Busy Beaver：把“证明难度”量化]
+$\mathrm{BB}(n)$：$n$ 状态图灵机从空白纸带出发、最终停机时能运行的最多步数（或写下最多的 $1$）。
+\begin{itemize}
+    \item 若知道 $\mathrm{BB}(n)$，把任意 $n$ 状态机跑 $\mathrm{BB}(n)$ 步：没停 $\Rightarrow$ 永不停机。于是 $\mathrm{BB}$ \textbf{不可计算}。
+    \item 已知 $\mathrm{BB}(5)=47{,}176{,}870$ 步（2024 年 bbchallenge 证明）；$\mathrm{BB}(6)$ 超过 $10^{10{,}000}$ 量级。
+    \item Collatz 型问题可编码为约 15 状态的机器；哥德巴赫猜想约二十多个状态；ZFC 一致性约 $750$ 个状态。
+\end{itemize}
+\textbf{含义}：几十个状态的“简单规则”就能装下人类最难的数学问题——\textbf{规则简单 $\neq$ 行为可预测}。生命游戏（4 条规则）是图灵完备的；Collatz 映射（1 条规则）至今无法证明。
+\end{blackboard}
+
+\begin{insight}[对优化的启示]
+\begin{enumerate}
+    \item 不存在“万能优化算法”能解决所有问题——否则它能判定停机。
+    \item 优化一个函数 $f$，若 $f$ 本身由任意程序定义（如“这段代码第几步停机”），问题可以任意难。
+    \item 每个问题都有其\textbf{本质难度}；我们需要针对特定结构设计方法。
+\end{enumerate}
+\end{insight}
+
+%----------------------------------------
+\subsection{简单规则，复杂行为}
+%----------------------------------------
+
+Busy Beaver 告诉我们：状态数极少的机器也能有无法预测的行为。下面几个例子都只有寥寥几条规则。
+
+\begin{blackboard}[Busy Beaver 的增长]
+\begin{center}
+\begin{tabular}{ccl}
+\toprule
+状态数 $n$ & $\mathrm{BB}(n)$（最多步数） & 状态\\
+\midrule
+1 & 1 & 平凡\\
+2 & 6 & 已证明\\
+3 & 21 & 已证明\\
+4 & 107 & 已证明（1983）\\
+5 & 47{,}176{,}870 & 已证明（2024，bbchallenge）\\
+6 & $>10\uparrow\uparrow 15$ & 未知，涉及 Collatz 型问题\\
+\bottomrule
+\end{tabular}
+\end{center}
+$\mathrm{BB}(n)$ 的增长比任何可计算函数都快：若存在可计算的 $g$ 使 $g(n)\ge\mathrm{BB}(n)$，我们就能判定所有 $n$ 状态机的停机问题。
+\end{blackboard}
+
+\begin{blackboard}[Conway 生命游戏：4 条规则]
+无限方格上每个细胞“活”或“死”，每步同时更新（8 邻居）：
+\begin{enumerate}
+    \item 活细胞邻居 $<2$：孤独死亡；
+    \item 活细胞邻居 $=2$ 或 $3$：存活；
+    \item 活细胞邻居 $>3$：拥挤死亡；
+    \item 死细胞邻居 $=3$：繁殖。
+\end{enumerate}
+\textbf{例 1：Blinker（闪烁器）}——竖条三格 $\to$ 横条三格 $\to$ 竖条，周期 2。逐格检查：中心格邻居 $=2$ 存活；上下两端邻居 $=1$ 孤独死；左右两格是死细胞、邻居 $=3$ 繁殖。
+
+\textbf{例 2：Glider（滑翔机）}——每 4 步向右下平移一格，永远飞行下去：
+\begin{center}
+\begin{tikzpicture}[scale=0.38]
+\newcommand{\lifegrid}[2]{%
+  \begin{scope}[xshift=#1 cm]
+    \draw[step=1, gray!50] (0,0) grid (5,5);
+    \foreach \x/\y in {#2} \fill[myblue] (\x,\y) rectangle ++(1,1);
+  \end{scope}}
+\lifegrid{0}{1/3, 2/2, 0/1, 1/1, 2/1}
+\lifegrid{6.5}{0/2, 2/2, 1/1, 2/1, 1/0}
+\lifegrid{13}{2/2, 0/1, 2/1, 1/0, 2/0}
+\lifegrid{19.5}{1/2, 2/1, 3/1, 1/0, 2/0}
+\lifegrid{26}{2/2, 3/1, 1/0, 2/0, 3/0}
+\foreach \i/\t in {0/0,1/1,2/2,3/3,4/4} \node[font=\small] at (\i*6.5+2.5,-0.8) {$t=\t$};
+\end{tikzpicture}
+\end{center}
+\begin{theorem}[1982]
+生命游戏是图灵完备的：用 Glider 流表示信号 $0/1$，用特殊结构实现与、或、非门，组合成任意逻辑电路。因此“给定初始配置，它最终是否稳定”是不可判定的。
+\end{theorem}
+\end{blackboard}
+
+\begin{blackboard}[Langton's Ant：2 条规则]
+一只蚂蚁在无限网格上行走：站在白格上则把格子涂黑、右转 $90^\circ$、前进一步；站在黑格上则涂白、左转 $90^\circ$、前进一步。
+\begin{itemize}
+    \item 前约 500 步：简单、对称的图案；
+    \item 约 500--10000 步：看起来完全随机的混沌；
+    \item 约 10000 步之后：突然开始建造周期为 104 步的斜向“高速公路”，无限延伸。
+\end{itemize}
+\textbf{未解决}：为什么会从混沌突然变成规则？是否所有有限初始配置最终都会产生高速公路？至今没有证明。
+\end{blackboard}
+
+\begin{blackboard}[Collatz 猜想：1 条规则]
+\[
+f(n)=\begin{cases} n/2, & n\ \text{偶},\\ 3n+1, & n\ \text{奇}.\end{cases}
+\]
+\textbf{猜想}：从任何正整数出发反复应用 $f$，最终到达 1。
+\begin{itemize}
+    \item $n=6$：$6\to3\to10\to5\to16\to8\to4\to2\to1$；
+    \item $n=7$：$7\to22\to11\to34\to17\to52\to26\to13\to40\to20\to10\to5\to16\to8\to4\to2\to1$（16 步）；
+    \item $n=27$：需要 111 步，中途最大值 9232，是起点的 342 倍。
+\end{itemize}
+已验证 $n\le 2^{68}\approx3\times10^{20}$，但没有证明。困难在于：序列长度和峰值没有规律；$3n+1$ 会让数变大；\textbf{找不到在迭代中单调变化的量}（没有“Lyapunov 函数”——注意这正是优化里证明收敛的标准工具）。Erdős 评价：“数学还没有准备好处理这样的问题。”
+\end{blackboard}
+
+\begin{keypoint}[简单规则的教训]
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+系统 & 规则数 & 复杂性\\
+\midrule
+Busy Beaver（5 状态） & 有限转移表 & 运行 47{,}176{,}870 步才停\\
+生命游戏 & 4 条 & 图灵完备\\
+Langton's Ant & 2 条 & 混沌 $\to$ 秩序，未解释\\
+Collatz & 1 条 & 未证明\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{enumerate}
+    \item \textbf{简单不等于可预测}：规则简单不代表行为简单；
+    \item \textbf{不能靠枚举}：即使规则有限，状态空间也可能无限；
+    \item \textbf{复杂性来自迭代}，而不是规则本身——优化算法也是迭代，这就是为什么分析收敛需要找“单调量”。
+\end{enumerate}
+\end{keypoint}
+
+%----------------------------------------
+\subsection{哥德尔不完备性定理 $\bigstar$}
+%----------------------------------------
+
+\begin{theorem}[哥德尔，1931]
+任何足够强（能描述自然数算术）且一致（不会同时证明 $P$ 和 $\neg P$）的形式系统，都存在在系统内既不能证明也不能证伪的命题。
+\end{theorem}
+
+\begin{blackboard}[与停机问题的联系]
+若存在“万能”的证明系统，能证明或证伪每一个算术命题，那么对每个 $(M,x)$，我们可以并行枚举所有证明，直到找到“$M(x)$ 停机”或“$M(x)$ 不停机”的证明——这就判定了停机问题，矛盾。
+\begin{itemize}
+    \item \textbf{第一重边界：不可计算}——有些问题原则上无法用算法解决（停机问题）；
+    \item \textbf{第二重边界：不可证明}——有些真命题原则上无法在形式系统内证明（哥德尔）。
+\end{itemize}
+\textbf{对优化的启示}：不可能有万能优化算法；每个问题都有本质难度；我们需要针对特定结构设计方法。
+\end{blackboard}
+
+%----------------------------------------
+\subsection{第二重边界：P 与 NP}
+%----------------------------------------
+
+可计算不等于可以“快速”计算。TSP 显然可计算（枚举所有排列），但 $n!$ 太慢。
+
+\begin{definition}[P 类]
+能在多项式时间 $O(n^k)$ 内\textbf{求解}的判定问题。
+例：排序 $O(n\log n)$；最短路 $O(E\log V)$；最大流；二分图匹配；线性规划（内点法）；素性检验（AKS）；2-SAT $O(n+m)$。
+\end{definition}
+
+\begin{definition}[NP 类]
+能在多项式时间内\textbf{验证}“是”实例证书的判定问题（NP $=$ Nondeterministic Polynomial）。直观例子是数独：求解可能需要大量回溯，但验证一个填好的数独只需 $O(n^2)$。
+例：SAT（代入赋值逐条检查子句）、图着色（检查每条边两端异色）、哈密顿回路、子集和、TSP 判定版（“是否存在长度 $\le k$ 的环游”）。
+显然 $\mathrm{P}\subseteq\mathrm{NP}$。千禧年问题：$\mathrm{P}=\mathrm{NP}$？
+\end{definition}
+
+\begin{center}
+\begin{tikzpicture}[scale=0.9]
+    \draw[thick, fill=myblue!8] (0,0) ellipse (4.2 and 2.4);
+    \node at (0,1.9) {\textbf{NP}：能快速验证};
+    \draw[thick, fill=mygreen!15] (-1.5,-0.2) ellipse (1.8 and 1.2);
+    \node at (-1.5,-0.2) {\textbf{P}：能快速求解};
+    \draw[thick, fill=myred!12] (2.1,-0.3) ellipse (1.6 and 1.0);
+    \node[align=center, font=\small] at (2.1,-0.3) {\textbf{NP-完全}\\SAT, TSP, 背包\\图着色, 整数规划};
+    \node[font=\small, myred] at (0,-2.8) {若某个 NP-完全问题 $\in$ P，则 P $=$ NP};
+\end{tikzpicture}
+\end{center}
+
+\begin{definition}[多项式归约与 NP-完全]
+$A\le_p B$：存在多项式时间可计算的映射 $g$，使 $x\in A\iff g(x)\in B$。于是 $B$ 易 $\Rightarrow$ $A$ 易；$A$ 难 $\Rightarrow$ $B$ 至少一样难。
+问题 $B$ 是 \textbf{NP-完全} 的：$B\in\mathrm{NP}$，且所有 NP 问题都能归约到 $B$。只满足后者（不一定在 NP 中）称为 \textbf{NP-难}。
+\end{definition}
+
+\begin{blackboard}[Cook--Levin 定理：计算 $=$ 逻辑]
+\begin{theorem}[Cook 1971, Levin 1973]
+SAT 是 NP-完全的。
+\end{theorem}
+\textbf{证明思路}：设非确定性图灵机 $M$ 在 $T=\mathrm{poly}(n)$ 步内判定问题。引入多项式个布尔变量
+\[
+    \mathrm{cell}_{t,i,s},\qquad \mathrm{head}_{t,i},\qquad \mathrm{state}_{t,q},
+\]
+分别表示“时刻 $t$ 位置 $i$ 的符号是 $s$”“时刻 $t$ 读写头在位置 $i$”“时刻 $t$ 状态是 $q$”。用子句表达：
+\begin{enumerate}
+    \item \textbf{格式约束}：每格恰好一个符号（$\bigvee_s \mathrm{cell}_{t,i,s}$ 与 $\neg\mathrm{cell}_{t,i,s}\vee\neg\mathrm{cell}_{t,i,s'}$），每时刻恰好一个状态、一个读写头位置；
+    \item \textbf{转移约束}：若 $\delta(q,a)=(q',b,R)$，则
+    $(\mathrm{state}_{t,q}\wedge\mathrm{head}_{t,i}\wedge\mathrm{cell}_{t,i,a})\Rightarrow(\mathrm{state}_{t+1,q'}\wedge\mathrm{cell}_{t+1,i,b}\wedge\mathrm{head}_{t+1,i+1})$，用 $A\Rightarrow B\equiv\neg A\vee B$ 化为 CNF；
+    \item \textbf{初始约束}：输入写在纸带上，状态为 $q_{\text{start}}$；
+    \item \textbf{接受约束}：$\bigvee_{t\le T}\mathrm{state}_{t,q_{\text{accept}}}$。
+\end{enumerate}
+于是 $M$ 接受 $x\iff\varphi_M(x)$ 可满足：满足赋值就是一条接受的计算轨迹。
+\end{blackboard}
+
+\begin{blackboard}[SAT $\le_p$ 3-SAT：长子句的拆分]
+子句 $(x_1\vee x_2\vee\dots\vee x_k)$，$k>3$，引入 $k-3$ 个辅助变量：
+\[
+    (x_1\vee x_2\vee y_1)\wedge(\neg y_1\vee x_3\vee y_2)\wedge\cdots\wedge(\neg y_{k-3}\vee x_{k-1}\vee x_k).
+\]
+辅助变量 $y_i$ 像“接力棒”：若 $x_1,x_2$ 都为假则必须 $y_1=1$；若 $y_1=1$ 且 $x_3$ 为假则必须 $y_2=1$；……最后必须 $x_{k-1}$ 或 $x_k$ 为真。短子句用辅助变量补齐，如 $(x_1\vee x_2)\equiv(x_1\vee x_2\vee y)\wedge(x_1\vee x_2\vee\neg y)$。故 3-SAT 也是 NP-完全的。
+\end{blackboard}
+
+\begin{example}[3-SAT $\le_p$ 独立集]
+给定 $m$ 个子句的 3-SAT 公式 $\varphi$，构造图：
+\begin{enumerate}
+    \item 每个子句的 3 个文字作为 3 个顶点，连成三角形（子句内只能选一个）；
+    \item 不同子句中 $x_i$ 与 $\neg x_i$ 之间连边（赋值必须一致）。
+\end{enumerate}
+则 $\varphi$ 可满足 $\iff$ 图有大小为 $m$ 的独立集。以 $\varphi=(x_1\vee\neg x_2\vee x_3)\wedge(\neg x_1\vee x_2\vee x_3)$ 为例：
+\begin{center}
+\begin{tikzpicture}[scale=1, v/.style={circle, draw, thick, minimum size=0.85cm, inner sep=0pt, font=\small}]
+    \node[v] (a1) at (0,0) {$x_1$};
+    \node[v] (a2) at (2,0) {$\neg x_2$};
+    \node[v] (a3) at (1,1.6) {$x_3$};
+    \node[v] (b1) at (5,0) {$\neg x_1$};
+    \node[v] (b2) at (7,0) {$x_2$};
+    \node[v] (b3) at (6,1.6) {$x_3$};
+    \draw[thick] (a1)--(a2)--(a3)--(a1);
+    \draw[thick] (b1)--(b2)--(b3)--(b1);
+    \draw[thick, dashed, mypurple] (a1) to[bend right=30] (b1);
+    \draw[thick, dashed, mypurple] (a2) to[bend right=30] (b2);
+    \node[font=\small] at (1,-0.9) {子句 1};
+    \node[font=\small] at (6,-0.9) {子句 2};
+    \node[font=\small, mypurple] at (3.5,-1.6) {紫色虚线：矛盾边};
+\end{tikzpicture}
+\end{center}
+独立集 $\{x_1,x_2\}$ 大小为 2，对应赋值 $x_1=x_2=1$，两个子句都被满足。于是独立集是 NP-完全的；继续可得
+\[
+    \text{SAT}\to\text{3-SAT}\to\text{独立集}\to\text{团}\to\text{顶点覆盖}\to\cdots
+\]
+\end{example}
+
+\begin{blackboard}[3-SAT 难，2-SAT 却易：结构决定复杂度]
+2-SAT 的子句 $(a\vee b)\equiv(\neg a\Rightarrow b)\wedge(\neg b\Rightarrow a)$，构造\textbf{蕴含图}：每个文字一个顶点，每个子句加两条有向边。
+\begin{theorem}
+2-SAT 公式可满足 $\iff$ 不存在变量 $x$ 使 $x$ 与 $\neg x$ 位于蕴含图的同一强连通分量。
+\end{theorem}
+用 Tarjan 算法求强连通分量，$O(n+m)$ 时间。\textbf{子句长度从 3 变 2，问题从 NP-完全跌落到线性时间}——这是“结构决定难度”最干净的例子。
+\end{blackboard}
+
+\begin{example}[2-SAT 蕴含图]
+$\varphi=(x\vee y)\wedge(\neg x\vee z)\wedge(\neg y\vee\neg z)$。每个子句 $(a\vee b)$ 加边 $\neg a\to b$ 与 $\neg b\to a$：
+\begin{center}
+\begin{tikzpicture}[scale=1.1, v/.style={circle, draw, thick, minimum size=0.8cm, inner sep=0pt, font=\small}, e/.style={-{Stealth}, thick}]
+\node[v] (x) at (0,1.6) {$x$};
+\node[v] (y) at (2.5,1.6) {$y$};
+\node[v] (z) at (5,1.6) {$z$};
+\node[v] (nx) at (0,0) {$\neg x$};
+\node[v] (ny) at (2.5,0) {$\neg y$};
+\node[v] (nz) at (5,0) {$\neg z$};
+\draw[e, myblue] (nx) -- (y);     % (x v y): ¬x→y
+\draw[e, myblue] (ny) -- (x);     % ¬y→x
+\draw[e, mygreen!60!black] (x) to[bend left=25] (z);   % (¬x v z): x→z
+\draw[e, mygreen!60!black] (nz) to[bend left=25] (nx); % ¬z→¬x
+\draw[e, myred] (y) -- (nz);      % (¬y v ¬z): y→¬z
+\draw[e, myred] (z) -- (ny);      % z→¬y
+\end{tikzpicture}
+\end{center}
+没有任何 $u$ 与 $\neg u$ 处在同一强连通分量，故可满足。按强连通分量的逆拓扑序赋值，可得例如 $x=1,z=1,y=0$：三个子句均为真。
+\end{example}
+
+\begin{keypoint}[为什么 3 是临界点]
+\begin{itemize}
+    \item \textbf{2-SAT}：每个子句是“二选一”，只能表达蕴含链 $a\Rightarrow b$；结构太简单，图的连通性就能解决。
+    \item \textbf{3-SAT}：每个子句是“三选一”，可以编码“若 $A$ 且 $B$ 则 $C$”，即\textbf{与门}；与门足以模拟图灵机的转移函数，于是能表达任意计算。
+\end{itemize}
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+问题 & 复杂度 & 原因\\
+\midrule
+2-SAT & P（$O(n+m)$） & 只有蕴含，无法编码“与”\\
+3-SAT & NP-完全 & 能编码图灵机计算\\
+$k$-SAT（$k\ge3$） & NP-完全 & 可归约到 3-SAT\\
+\bottomrule
+\end{tabular}
+\end{center}
+\textbf{教训}：从 2 到 3，复杂度发生\textbf{相变}。
+\end{keypoint}
+
+\begin{example}[归约手算：图 3-着色 $\to$ SAT $\bigstar$]
+$K_3$（三个两两相连的顶点 $v_1,v_2,v_3$），颜色 $\{R,G,B\}$。变量 $x_{i,c}$ 表示“$v_i$ 染颜色 $c$”，共 9 个变量。
+\begin{itemize}
+    \item \textbf{至少一色}（3 个子句）：$x_{i,R}\vee x_{i,G}\vee x_{i,B}$；
+    \item \textbf{至多一色}（$3\times\binom32=9$ 个子句）：$\neg x_{i,c}\vee\neg x_{i,c'}$；
+    \item \textbf{相邻异色}（$3\times3=9$ 个子句）：对每条边 $(i,j)$ 和每种颜色 $c$，$\neg x_{i,c}\vee\neg x_{j,c}$。
+\end{itemize}
+共 21 个子句；满足赋值恰好对应 $3!=6$ 种合法着色。换成 $K_4$（仍 3 色）：12 个变量、$4+12+18=34$ 个子句，不可满足（鸽笼原理）。\textbf{任何“可快速验证”的问题都能这样机械地翻译成 SAT}——这就是 Cook--Levin 的实际含义，也是现代 SAT/SMT 求解器被广泛使用的原因。
+\end{example}
+
+%----------------------------------------
+\subsection{为什么图灵机是“计算”的标准}
+%----------------------------------------
+
+\begin{blackboard}[Church--Turing 论题]
+\textbf{论题}：任何“直觉上可计算”的函数都可以被图灵机计算。
+
+这\textbf{不是数学定理}，无法证明：“直觉上可计算”是非形式化的概念，图灵机是形式化的数学对象。但我们有强有力的证据——1936 年前后，多人独立给出了“计算”的形式化定义，风格完全不同：
+\begin{center}
+\begin{tabular}{llll}
+\toprule
+模型 & 提出者 & 年份 & 风格\\
+\midrule
+图灵机 & Turing & 1936 & 机械操作\\
+$\lambda$ 演算 & Church & 1936 & 纯函数变换\\
+递归函数 & Gödel, Kleene & 1930s & 数学归纳\\
+Post 系统 & Post & 1936 & 字符串重写\\
+\bottomrule
+\end{tabular}
+\end{center}
+惊人的事实：\textbf{它们的计算能力完全相同}。
+\end{blackboard}
+
+\begin{blackboard}[模型 2：$\lambda$ 演算——一切皆函数]
+语法只有三条：变量 $x$；抽象 $\lambda x.E$（“输入 $x$，返回 $E$”）；应用 $(F\,A)$（把 $A$ 传给 $F$）。
+唯一的计算规则是 \textbf{$\beta$-归约}：$(\lambda x.E)\,A\to E[x:=A]$。
+\begin{align*}
+&(\lambda x.\,x+1)\ 3\ \to\ 3+1\ \to\ 4,\\
+&(\lambda f.\lambda x.\,f(f(x)))\,(\lambda y.\,y+1)\ 0\ \to\ (\lambda x.\,(x+1)+1)\ 0\ \to\ 2,\\
+&(\lambda x.\,x\,x)(\lambda x.\,x\,x)\ \to\ (\lambda x.\,x\,x)(\lambda x.\,x\,x)\ \to\ \cdots\quad\text{永不停止！}
+\end{align*}
+现代影响：Lisp、Haskell、ML；Python 的 \texttt{lambda}；以及 JAX 这类“函数变换”式的自动微分框架。
+\end{blackboard}
+
+\begin{blackboard}[模型 3：递归函数——从简单到复杂]
+\textbf{基本函数}：零函数 $Z(n)=0$；后继 $S(n)=n+1$；投影 $P_i^k(x_1,\dots,x_k)=x_i$。
+\textbf{构造规则}：复合；原始递归；$\mu$ 算子（搜索使 $f(n)=0$ 的最小 $n$——这一步可能永不结束，正是“不停机”的来源）。
+
+\textbf{例（加法）}：$\mathrm{add}(0,n)=n$，$\mathrm{add}(m+1,n)=S(\mathrm{add}(m,n))$。于是
+\[
+\mathrm{add}(2,3)=S(\mathrm{add}(1,3))=S(S(\mathrm{add}(0,3)))=S(S(3))=5.
+\]
+类似地定义乘法、指数、阶乘。
+\end{blackboard}
+
+\begin{blackboard}[模型 4：Post 系统——字符串重写]
+一组产生式 $\alpha\to\beta$。一元加法（用 1 的个数表示数）：规则 1：\texttt{1+} 前移，即 \texttt{11+1}$\to$\texttt{1+11}；规则 2：\texttt{+}$\to\varepsilon$（左边没有 1 时删掉加号）。计算 $2+3$：
+\[
+\texttt{11+111}\ \to\ \texttt{1+1111}\ \to\ \texttt{+11111}\ \to\ \texttt{11111}.
+\]
+现代影响：形式文法（Chomsky 层次）、编译器的词法/语法分析、项重写系统、自动定理证明。
+\end{blackboard}
+
+\begin{center}
+\begin{tikzpicture}[node distance=2.2cm and 4cm, m/.style={rectangle, rounded corners, draw=myblue, fill=myblue!8, thick, minimum width=2.6cm, minimum height=0.9cm, font=\small}, ar/.style={{Stealth}-{Stealth}, thick}]
+\node[m] (tm) {图灵机};
+\node[m, right=of tm] (lam) {$\lambda$ 演算};
+\node[m, below=1.4cm of tm] (post) {Post 系统};
+\node[m, below=1.4cm of lam] (rec) {递归函数};
+\draw[ar] (tm)--(lam); \draw[ar] (tm)--(post); \draw[ar] (lam)--(rec); \draw[ar] (post)--(rec);
+\draw[ar] (tm)--(rec); \draw[ar] (lam)--(post);
+\node[font=\small] at ($(tm)!0.5!(rec)+(0,-1.6)$) {两两相互模拟 $\Rightarrow$ 可计算函数类完全相同};
+\end{tikzpicture}
+\end{center}
+
+\begin{keypoint}[殊途同归]
+\begin{center}
+\begin{tabular}{llll}
+\toprule
+模型 & 隐喻 & 核心操作 & 现代影响\\
+\midrule
+图灵机 & 机械打字员 & 读、写、移动 & 计算机硬件、复杂度理论\\
+$\lambda$ 演算 & 数学函数 & 函数应用 & 函数式编程\\
+递归函数 & 数学归纳 & 递归定义 & 递归算法、可计算性理论\\
+Post 系统 & 文字游戏 & 字符串替换 & 编译器、文法\\
+\bottomrule
+\end{tabular}
+\end{center}
+更多证据：现代语言（C++、Python）$\equiv$ 图灵机；量子计算机能计算的函数也一样（只是某些问题更快）；80 多年没有找到反例。\textbf{“可计算”有一个客观的、与模型无关的含义。}分析复杂度时，我们用图灵机。
+\end{keypoint}
+
+%----------------------------------------
+\subsection{完整的复杂度层级}
+%----------------------------------------
+
+\begin{center}
+\begin{tikzpicture}[scale=0.95]
+\draw[thick, fill=gray!10] (0,0) ellipse (7 and 3.6);
+\node at (0,3.1) {\textbf{可判定}（Decidable）};
+\draw[thick, fill=myred!8] (-0.6,-0.3) ellipse (5.6 and 2.8);
+\node at (-0.6,2.1) {\textbf{EXPTIME}};
+\draw[thick, fill=myorange!10] (-1.1,-0.5) ellipse (4.3 and 2.1);
+\node at (-1.1,1.2) {\textbf{PSPACE}};
+\draw[thick, fill=myblue!10] (-1.6,-0.7) ellipse (3.0 and 1.4);
+\node at (-0.3,0.25) {\textbf{NP}};
+\draw[thick, fill=mygreen!20] (-2.8,-0.8) ellipse (1.3 and 0.8);
+\node at (-2.8,-0.8) {\textbf{P}};
+\draw[thick, fill=myred!25] (0.3,-1.0) ellipse (0.9 and 0.5);
+\node[font=\small] at (0.3,-1.0) {NP-C};
+\node[font=\small, align=center] at (8.6,0) {不可判定\\（停机问题）};
+\end{tikzpicture}
+\end{center}
+包含关系：$\mathrm{P}\subseteq\mathrm{NP}\subseteq\mathrm{PSPACE}\subseteq\mathrm{EXPTIME}\subsetneq\text{可判定}\subsetneq\text{所有问题}$（已知 $\mathrm{P}\neq\mathrm{EXPTIME}$）。
+
+\begin{blackboard}[各复杂度类的代表问题]
+\textbf{P：多项式时间可解}
+\begin{center}
+\small
+\begin{tabular}{lll}
+\toprule
+问题 & 复杂度 & 算法\\
+\midrule
+排序 & $O(n\log n)$ & 快速排序、归并排序\\
+最短路径 & $O(E\log V)$ & Dijkstra、Bellman--Ford\\
+最大流 & $O(V^2E)$ & Ford--Fulkerson / Dinic\\
+最大匹配 & $O(V^3)$ & 匈牙利算法\\
+线性规划 & 多项式 & 内点法、椭球法\\
+2-SAT & $O(n+m)$ & 强连通分量\\
+最小生成树 & $O(E\log V)$ & Kruskal、Prim\\
+矩阵乘法 & $O(n^{2.37})$ & Strassen 及其改进\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{NP：可快速验证}（SAT：代入检查 $O(m)$；图着色：检查每条边 $O(E)$；哈密顿路径：检查访问每点恰好一次；子集和：求和；整数分解：一次乘法 $p\times q=n$）。
+
+\textbf{NP-完全}：SAT/3-SAT、团、独立集、顶点覆盖、哈密顿回路、TSP（判定版）、图着色、子集和、背包、整数线性规划。解决其中任何一个的多项式算法 $\Rightarrow$ P $=$ NP。
+
+\textbf{NP-难}（不一定在 NP 中）：TSP 优化版、一般非凸优化、神经网络训练（求全局最优）、停机问题（比 NP 难得多）。
+
+\textbf{PSPACE}：QBF $\forall x\exists y\cdots\varphi$、两人有限博弈、推箱子——直觉是“需要考虑对手的所有可能回应”。
+
+\textbf{EXPTIME}：广义 $n\times n$ 围棋、国际象棋、跳棋。
+
+\textbf{不可判定}：停机问题、Post 对应问题、Hilbert 第十问题（丢番图方程整数解）、Rice 定理、Kolmogorov 复杂度、Wang 瓷砖铺满平面。
+\end{blackboard}
+
+\begin{insight}[NP-完全 vs 不可判定]
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+ & SAT（NP-完全） & 停机问题（不可判定）\\
+\midrule
+有算法吗？ & 有！穷举 $2^n$ 种赋值 & 不存在任何算法\\
+能解决吗？ & 能，只是慢 & 永远不能\\
+100 个变量？ & $2^{100}$ 步，理论上能算 & 无论多少步都不行\\
+本质 & 有限的难 & 逻辑上不可能\\
+\bottomrule
+\end{tabular}
+\end{center}
+NP-完全像一把有 $2^{100}$ 种组合的密码锁，可以一个个试；不可判定像“预测所有未来”，存在自指悖论（“这句话是假的”）。
+\end{insight}
+
+\begin{complexitybox}[复杂度层级一览]
+\begin{center}
+\begin{tabular}{llll}
+\toprule
+类 & 资源 & 例子 & 实际意义\\
+\midrule
+P & $O(n^k)$ 时间 & 排序、最短路、LP、2-SAT & 高效可解\\
+NP-完全 & 目前 $2^{O(n)}$ & 3-SAT、TSP、背包、整数规划 & 找结构 / 近似\\
+PSPACE & 多项式空间 & QBF、推箱子、两人博弈 & 很难\\
+EXPTIME & $2^{n^k}$ 时间 & 广义 $n\times n$ 围棋、国际象棋 & 极难\\
+不可判定 & $\infty$ & 停机、Hilbert 第十问题 & 永远不能\\
+\bottomrule
+\end{tabular}
+\end{center}
+\textbf{优化问题的位置}：一般非凸优化是 NP-难的；整数规划 NP-难；神经网络训练（求全局最优）NP-难；而\textbf{凸优化与线性规划是多项式时间可解的}。
+\end{complexitybox}
+
+%----------------------------------------
+\subsection{上限--下限框架：科研在哪里}
+%----------------------------------------
+
+\begin{center}
+\begin{tikzpicture}[scale=1]
+    \shade[left color=mygreen!25, right color=myred!25] (0,0) rectangle (12,1.2);
+    \draw[thick] (0,0) rectangle (12,1.2);
+    \node[align=center, font=\small] at (1.6,0.6) {\textbf{下限}\\暴力枚举};
+    \node[align=center, font=\small] at (10.4,0.6) {\textbf{上限}\\不可计算};
+    \node[align=center, font=\small] at (6,0.6) {\textbf{研究的空间}：你的算法在这里};
+    \draw[-{Stealth}, thick] (3.4,0.6) -- (4.1,0.6);
+    \draw[-{Stealth}, thick] (8.6,0.6) -- (7.9,0.6);
+    \node[font=\small, align=center] at (1.6,-0.7) {$O(2^n)$, $O(n!)$\\随机猜测 / 网格搜索};
+    \node[font=\small, align=center] at (10.4,-0.7) {停机问题、哥德巴赫\\NP-难（除非 P$=$NP）};
+\end{tikzpicture}
+\end{center}
+
+\begin{keypoint}[研究的本质]
+\textbf{上限（Impossibility）}：不可计算（停机、哥德尔不完备）；NP-完全（除非 P$=$NP，否则没有多项式算法）。
+
+\textbf{下限（Trivial solution）}：暴力枚举 $O(2^n)$ 或 $O(n!)$；随机搜索；拉格朗日乘子写一个 heuristic；“直接上 Adam 调学习率”。
+
+\textbf{科研 $=$ 在上限和下限之间，发现问题的结构，开发针对性的方法。}
+理论上的“困难”不意味着实际无法处理：实际问题往往有特殊结构，且我们常常只需要“足够好”的解。神经网络训练是 NP-难的，但 SGD/Adam/Muon 在实践中效果极好——\textbf{这门课的后半段就是研究这种“实际中的结构”}。
+\end{keypoint}
+
+\begin{blackboard}[面对困难问题的四步]
+\begin{enumerate}
+    \item \textbf{意识到问题有多难}：不可判定？NP-难？还是多项式可解？
+    \item \textbf{知道自己最差能做什么}：暴力枚举、随机搜索，先有一个 baseline。
+    \item \textbf{寻找特殊结构}：凸性？稀疏？低秩？图结构？子模性？
+    \item \textbf{考虑硬件}：并行度、访存模式、计算/访存比（GPU 时代，并行的 $O(n^2)$ 可能比串行的 $O(n\log n)$ 更快）。
+\end{enumerate}
+\end{blackboard}
+
+%========================================
+\section{算法思想：算法与优化不分家}
+%========================================
+
+\begin{insight}[两种语言说同一件事]
+“算法”和“优化”经常是同一个对象的两种描述：一个算法隐式地在最小化某个目标；一个优化问题的求解过程就是一个算法。下面用 TSP 和几个经典问题把主要算法思想串起来。
+\end{insight}
+
+\subsection{暴力、贪心与局部搜索：以 TSP 为例}
+
+\begin{blackboard}[TSP 的三种方法]
+\textbf{方法 1：暴力枚举}。固定起点枚举 $(n-1)!$ 条路线，保证最优，但 $n\ge 13$ 左右就不可行。
+
+\textbf{方法 2：最近邻贪心}。每一步走向最近的未访问城市。四城市例子中：
+$A\to D$（2）$\to C$（3）$\to B$（2）$\to A$（3），总长 10，恰好最优。复杂度 $O(n^2)$，但一般不保证最优，可能比最优差 20\% 以上。
+
+\textbf{方法 3：2-opt 局部搜索}。选两条边 $(i,i{+}1),(j,j{+}1)$，把中间一段路线翻转；若变短就接受，直到任何 2-opt 都无法改进（局部最优）。几何直觉：\textbf{2-opt 消除路线的交叉}。
+\begin{center}
+\begin{tabular}{llll}
+\toprule
+方法 & 复杂度 & 保证最优？ & 实用性\\
+\midrule
+暴力枚举 & $O(n!)$ & 是 & $n\le 12$\\
+贪心 & $O(n^2)$ & 否 & 快但可能差\\
+贪心 $+$ 2-opt & 每轮 $O(n^2)$ & 否 & 通常很好\\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{blackboard}
+
+\begin{center}
+\begin{tikzpicture}[scale=0.9, c/.style={circle, fill=myblue, inner sep=1.6pt}]
+\begin{scope}
+\node[c, label=left:$A$] (A) at (0,0) {}; \node[c, label=above:$B$] (B) at (1,2) {};
+\node[c, label=above:$C$] (C) at (3,2) {}; \node[c, label=right:$D$] (D) at (4,0) {};
+\node[c, label=below:$E$] (E) at (2,-1) {};
+\draw[thick] (A)--(B); \draw[thick, myred] (B)--(D); \draw[thick] (D)--(C); \draw[thick, myred] (C)--(E); \draw[thick] (E)--(A);
+\node[font=\small, align=center] at (2,-2.1) {原路线有交叉\\（红色两条边）};
+\end{scope}
+\draw[-{Stealth}, very thick] (5,0.5) -- node[above, font=\small]{翻转一段} (6.6,0.5);
+\begin{scope}[xshift=7.5cm]
+\node[c, label=left:$A$] (A) at (0,0) {}; \node[c, label=above:$B$] (B) at (1,2) {};
+\node[c, label=above:$C$] (C) at (3,2) {}; \node[c, label=right:$D$] (D) at (4,0) {};
+\node[c, label=below:$E$] (E) at (2,-1) {};
+\draw[thick] (A)--(B); \draw[thick, mygreen!60!black] (B)--(C); \draw[thick] (C)--(D); \draw[thick, mygreen!60!black] (D)--(E); \draw[thick] (E)--(A);
+\node[font=\small, align=center] at (2,-2.1) {2-opt 后：交叉消失\\（三角不等式保证更短）};
+\end{scope}
+\end{tikzpicture}
+\end{center}
+
+\begin{insight}[局部搜索 $=$ 离散的梯度下降]
+2-opt 就是在“排列空间”里定义一个邻域，然后沿着使目标下降的方向走一步，直到局部最优。梯度下降是在 $\mathbb{R}^n$ 里用一阶 Taylor 展开定义“最好的邻居”。两者的共同困境：\textbf{局部最优 $\neq$ 全局最优}。什么时候局部最优就是全局最优？——这正是下一节“凸性”要回答的问题。
+\end{insight}
+
+\subsection{贪心何时正确：拟阵 $\bigstar$}
+
+\begin{blackboard}[最小生成树与拟阵]
+Kruskal 算法：按权重从小到大考虑每条边，只要不成环就加入。只看眼前、从不回头，却\textbf{保证最优}。原因在于“无环边集”构成一个\textbf{拟阵}：
+\begin{enumerate}
+    \item 空集独立；独立集的子集独立（遗传性）；
+    \item 若 $|I|<|J|$ 均独立，则存在 $x\in J\setminus I$ 使 $I\cup\{x\}$ 独立（交换性）。
+\end{enumerate}
+\begin{theorem}[Rado--Edmonds]
+对任意非负权重，贪心算法求得最大权独立集 $\iff$ 独立系统是拟阵。
+\end{theorem}
+\textbf{对比}：0-1 背包的可行集不是拟阵（交换性不成立），所以按性价比贪心可能很差；TSP 的环游集合也不是。\textbf{优化视角}：拟阵的独立集多面体是一个“好”的 LP，其顶点恰是独立集——贪心正确的本质是背后有一个“好”的凸结构。
+\end{blackboard}
+
+\subsection{动态规划：最短路与 Bellman 方程}
+
+\begin{blackboard}[最短路 $=$ 动态规划 $=$ Bellman 方程]
+有向图中从各点到终点 $t$ 的最短距离 $V(v)$ 满足
+\[
+    V(t)=0,\qquad V(v)=\min_{(v,u)\in E}\big\{c(v,u)+V(u)\big\}.
+\]
+这就是\textbf{最优性原理}：最优路径的子路径也最优。Bellman--Ford 算法就是对这个方程做不动点迭代
+\[
+    V^{(k+1)}(v)=\min_{u}\big\{c(v,u)+V^{(k)}(u)\big\},
+\]
+至多 $|V|-1$ 轮收敛。把“走到 $u$”换成“以概率 $P(u\mid v,a)$ 转移”、加上折扣 $\gamma$，就得到 MDP 的 Bellman 方程
+\[
+    V(s)=\max_a\Big\{r(s,a)+\gamma\sum_{s'}P(s'\mid s,a)V(s')\Big\},
+\]
+\textbf{值迭代就是动态规划}，后面强化学习的 TD、Q-learning、PPO 都从这里长出来。
+\end{blackboard}
+
+\begin{insight}[动态规划也是线性规划]
+最短路的 Bellman 方程等价于 LP：
+\[
+    \max_V\ \sum_v V(v)\qquad\text{s.t.}\ V(v)\le c(v,u)+V(u)\ \ \forall (v,u)\in E,\ V(t)=0.
+\]
+它的对偶变量是“每条边上流过多少流量”——即最短路本身。MDP 同理：值函数 LP 的对偶是\textbf{占用度量}。这将在对偶部分再次出现。
+\end{insight}
+
+\begin{blackboard}[背包的动态规划与“伪多项式” $\bigstar$]
+设 $F(i,w)$ 为只用前 $i$ 件物品、容量 $w$ 时的最大价值：
+\[
+F(i,w)=\max\{F(i-1,w),\ F(i-1,w-w_i)+v_i\}.
+\]
+复杂度 $O(nW)$。看起来是多项式，但输入里 $W$ 只占 $\log W$ 位，所以这是\textbf{伪多项式}——背包仍是 NP-难的，但“数值不大”这个结构让它变得可解。同理，TSP 用 Held--Karp 动态规划可以从 $O(n!)$ 降到 $O(n^2 2^n)$：仍是指数，但 $n=20$ 时从 $10^{17}$ 降到 $4\times10^8$。
+\end{blackboard}
+
+\begin{blackboard}[背包：在上限与下限之间的一串算法]
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+方法 & 复杂度 & 保证\\
+\midrule
+暴力枚举 & $O(2^n)$ & 精确\\
+按性价比贪心 $+$ 单件最优取大 & $O(n\log n)$ & $\tfrac12$-近似\\
+动态规划 & $O(nW)$ & 精确（伪多项式）\\
+FPTAS（对价值取整后 DP） & $O(n^3/\varepsilon)$ & $(1-\varepsilon)$-近似\\
+LP 松弛 & 多项式 & 上界（分数解）\\
+\bottomrule
+\end{tabular}
+\end{center}
+每一行都是发现了一层新的结构。这正是“上限--下限框架”的一个完整样本。
+\end{blackboard}
+
+\begin{example}[动态规划：一张小图上的最短路]
+有向图如下，求各点到终点 $t$ 的最短距离 $V(\cdot)$。
+\begin{center}
+\begin{tikzpicture}[>=Stealth, node distance=2.2cm, every node/.style={font=\small},
+  v/.style={circle, draw=myblue, thick, fill=myblue!8, minimum size=7mm}]
+\node[v] (s) {$s$};
+\node[v, above right=0.8cm and 1.8cm of s] (a) {$a$};
+\node[v, below right=0.8cm and 1.8cm of s] (b) {$b$};
+\node[v, right=3.6cm of a] (c) {$c$};
+\node[v, right=5.6cm of s] (t) {$t$};
+\draw[->, thick] (s) -- node[above left]{2} (a);
+\draw[->, thick] (s) -- node[below left]{5} (b);
+\draw[->, thick] (a) -- node[left]{1} (b);
+\draw[->, thick] (a) -- node[above]{6} (c);
+\draw[->, thick] (b) -- node[above left]{2} (c);
+\draw[->, thick] (b) -- node[below]{7} (t);
+\draw[->, thick] (c) -- node[right]{3} (t);
+\end{tikzpicture}
+\end{center}
+\textbf{Bellman 方程}：$V(t)=0$，$V(u)=\min_{(u,v)}\{w(u,v)+V(v)\}$。从 $V^{(0)}=(\infty,\infty,\infty,\infty,0)$ 出发做值迭代 $V^{(k+1)}(u)=\min_v\{w(u,v)+V^{(k)}(v)\}$：
+\begin{center}
+\begin{tabular}{c|ccccc}
+\toprule
+$k$ & $V(s)$ & $V(a)$ & $V(b)$ & $V(c)$ & $V(t)$\\
+\midrule
+0 & $\infty$ & $\infty$ & $\infty$ & $\infty$ & 0\\
+1 & $\infty$ & $\infty$ & 7 & 3 & 0\\
+2 & 12 & 8 & 5 & 3 & 0\\
+3 & 10 & 6 & 5 & 3 & 0\\
+4 & \textbf{8} & \textbf{6} & \textbf{5} & \textbf{3} & 0\\
+\bottomrule
+\end{tabular}
+\end{center}
+第 4 轮后不再变化：$V^*(s)=8$，最优路径 $s\to a\to b\to c\to t$（$2+1+2+3$）。注意第 1 轮 $V(b)=7$ 走的是直达边，第 2 轮被 $b\to c\to t$ 改进为 5——\textbf{每一轮迭代多允许一条边}，$|V|-1$ 轮后必收敛。
+
+\textbf{优化视角}：每个子问题只算一次（最优子结构 + 重叠子问题），把指数条路径的枚举降成 $O(|V||E|)$；把 $\min$ 换成 $\max$、边权换成 $r+\gamma P$，就是 MDP 的值迭代。
+\end{example}
+
+\subsection{分治、松弛、随机化}
+
+\begin{blackboard}[分治]
+把问题拆成独立子问题、递归求解、合并：归并排序 $O(n\log n)$、FFT $O(n\log n)$、Strassen 矩阵乘法 $O(n^{2.81})$。
+\textbf{优化中的分治}：块坐标下降、ADMM 按变量拆分、数据并行 SGD（把梯度 $\frac1n\sum_i\nabla\ell_i$ 拆到多卡再 all-reduce）。
+\end{blackboard}
+
+\begin{example}[分治：Strassen 矩阵乘法]
+把 $n\times n$ 矩阵切成 $2\times 2$ 个 $\frac n2\times\frac n2$ 的块：
+\[
+\begin{pmatrix}C_{11}&C_{12}\\C_{21}&C_{22}\end{pmatrix}
+=\begin{pmatrix}A_{11}&A_{12}\\A_{21}&A_{22}\end{pmatrix}
+\begin{pmatrix}B_{11}&B_{12}\\B_{21}&B_{22}\end{pmatrix}.
+\]
+\textbf{朴素分块}：$C_{11}=A_{11}B_{11}+A_{12}B_{21}$ 等，共 8 次子矩阵乘法，
+$T(n)=8T(n/2)+O(n^2)\Rightarrow T(n)=O(n^{\log_2 8})=O(n^3)$，分治本身没有带来好处。
+
+\textbf{Strassen（1969）}：用 7 次乘法换掉 8 次，代价是更多加法：
+\begin{align*}
+M_1&=(A_{11}+A_{22})(B_{11}+B_{22}), & M_2&=(A_{21}+A_{22})B_{11}, & M_3&=A_{11}(B_{12}-B_{22}),\\
+M_4&=A_{22}(B_{21}-B_{11}), & M_5&=(A_{11}+A_{12})B_{22}, & M_6&=(A_{21}-A_{11})(B_{11}+B_{12}),\\
+M_7&=(A_{12}-A_{22})(B_{21}+B_{22}),
+\end{align*}
+\[
+C_{11}=M_1+M_4-M_5+M_7,\quad C_{12}=M_3+M_5,\quad C_{21}=M_2+M_4,\quad C_{22}=M_1-M_2+M_3+M_6.
+\]
+\textbf{数值验证}：$A=\begin{psmallmatrix}1&2\\3&4\end{psmallmatrix}$，$B=\begin{psmallmatrix}5&6\\7&8\end{psmallmatrix}$，
+得 $M_1,\dots,M_7=65,35,-2,8,24,22,-30$，于是
+$C_{11}=65+8-24-30=19$，$C_{12}=-2+24=22$，$C_{21}=35+8=43$，$C_{22}=65-35-2+22=50$，
+与 $AB=\begin{psmallmatrix}19&22\\43&50\end{psmallmatrix}$ 一致。
+
+\textbf{复杂度}：$T(n)=7T(n/2)+O(n^2)$，由主定理 $T(n)=O(n^{\log_2 7})\approx O(n^{2.81})$。
+递归树第 $k$ 层有 $7^k$ 个子问题、每个加法代价 $O((n/2^k)^2)$，总量 $n^2\sum_k (7/4)^k$ 由最底层主导。
+
+\textbf{启示}：分治的收益不来自“拆分”本身，而来自\textbf{合并时省掉的那一次乘法}——这是对问题代数结构的利用。
+但 Strassen 递归有数据依赖、额外内存且数值稳定性更差，所以 GPU 上的 cuBLAS 仍用分块的 $O(n^3)$ 算法（见 GPU 一节）。
+\end{example}
+
+
+\begin{blackboard}[松弛与随机化]
+\textbf{松弛}：把难的离散问题（如顶点覆盖 $x_v\in\{0,1\}$）放宽成连续的凸问题（$0\le x_v\le1$），凸问题的最优值给出下界，再把解“拉回”可行域。
+\textbf{随机化}：快速排序随机选枢轴避开最坏输入；\textbf{SGD} 用一个 batch 的梯度无偏估计全梯度，每步代价从 $O(n)$ 降到 $O(B)$——它的噪声正是后面“噪声地板”与“critical batch size”的来源。
+\end{blackboard}
+
+\begin{example}[顶点覆盖的 LP 松弛：2-近似 $\bigstar$]
+顶点覆盖：选最少的顶点使每条边至少一个端点被选中。整数规划
+\[
+\min\sum_v x_v\quad\text{s.t.}\ x_u+x_v\ge1\ \ \forall(u,v)\in E,\quad x_v\in\{0,1\}.
+\]
+\textbf{松弛}为 $0\le x_v\le1$，解 LP 得 $x^\star$，令 $S=\{v:x^\star_v\ge\tfrac12\}$。
+\begin{itemize}
+    \item \textbf{可行}：每条边 $x^\star_u+x^\star_v\ge1$，至少一个 $\ge\tfrac12$；
+    \item \textbf{近似比}：$|S|\le\sum_v 2x^\star_v=2\,\mathrm{LP}^\star\le2\,\mathrm{OPT}$。
+\end{itemize}
+关键一步“$\mathrm{LP}^\star\le\mathrm{OPT}$”就是松弛给出的\textbf{下界}——第三点讲的对偶，会把这种“下界”系统化。
+\end{example}
+
+\begin{keypoint}[算法思想与优化方法的对应]
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+算法思想 & 经典例子 & 在连续优化 / 机器学习中的化身\\
+\midrule
+局部搜索 & 2-opt & 梯度下降、坐标下降\\
+贪心 & 最近邻 TSP & 贪心特征选择、坐标下降\\
+动态规划 & 最短路 & Bellman 方程、值迭代、RL\\
+分治 & 归并、FFT & ADMM、分布式 / 数据并行训练\\
+松弛 & 顶点覆盖 & 凸松弛、$\ell_1$ 代替 $\ell_0$\\
+随机化 & 快排 & SGD、随机投影、Dropout\\
+对偶 & 最大流--最小割 & Lagrange 对偶、KKT、原始--对偶方法\\
+\bottomrule
+\end{tabular}
+\end{center}
+\textbf{算法与优化不分家}：每一个算法背后都有一个它在优化的目标；每一个优化方法本身就是一个算法，需要分析它的步数、每步代价和并行性。
+\end{keypoint}
+
+
+
+%========================================
+\section{GPU 改变复杂度观念}
+%========================================
+
+\begin{blackboard}[传统复杂度理论的假设]
+假设计算是\textbf{顺序执行}的：一次执行一个操作。在这个假设下，$O(n\log n)$ 比 $O(n^2)$ 好，快速排序优于冒泡排序，复杂度越低越好。
+\end{blackboard}
+
+\begin{center}
+\begin{tikzpicture}[scale=0.8]
+\node[font=\bfseries] at (2,3.2) {CPU：4--64 个强核};
+\foreach \i in {0,1} \foreach \j in {0,1} \draw[thick, fill=myblue!25] (\i*2,\j*1.4) rectangle ++(1.7,1.1);
+\node[font=\bfseries] at (10,3.2) {GPU：数千个简单核};
+\foreach \i in {0,...,15} \foreach \j in {0,...,7} \draw[fill=gpugreen!50, draw=gpugreen!60!black] (7+\i*0.37,\j*0.33) rectangle ++(0.3,0.26);
+\end{tikzpicture}
+\end{center}
+
+\begin{gpubox}[新的规则]
+\begin{itemize}
+    \item 数千个核心同时工作，适合“相同操作、不同数据”（SIMD/SIMT）；
+    \item 内存带宽高，但延迟也高；
+    \item \textbf{并行度 $>$ 复杂度}（在一定规模内）：简单但可并行的算法可能更快。
+\end{itemize}
+\end{gpubox}
+
+\begin{blackboard}[复杂度悖论 1：冒泡排序 vs 快速排序]
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+ & 复杂度 & 并行性\\
+\midrule
+冒泡排序（奇偶转置） & $O(n^2)$ 总操作 & 高：每轮 $n/2$ 对比较互不依赖\\
+快速排序 & $O(n\log n)$ & 低：分治有依赖\\
+\bottomrule
+\end{tabular}
+\end{center}
+奇偶转置排序只需 $n$ 轮，每轮 $n/2$ 次比较可同时进行；在 $p\ge n/2$ 个核上并行时间为 $O(n)$。于是在中小规模上，GPU 上的并行“冒泡”可能比 CPU 快排更快。
+\end{blackboard}
+
+\begin{blackboard}[复杂度悖论 2：矩阵乘法]
+$C=AB$，$A,B\in\mathbb{R}^{n\times n}$：朴素算法 $O(n^3)$；Strassen $O(n^{2.81})$。
+但 \textbf{GPU 上朴素算法（分块）更快}，cuBLAS 不用 Strassen：
+\begin{itemize}
+    \item 朴素算法：$n^2$ 个输出元素可以完全并行，访存规则、算术强度高，正好喂饱 Tensor Core；
+    \item Strassen：递归分治、数据依赖、额外加法与临时内存，数值稳定性也更差。
+\end{itemize}
+\end{blackboard}
+
+\begin{keypoint}[GPU 喜欢什么、不喜欢什么]
+\textbf{喜欢}：大量独立的简单计算；规则的内存访问；高算术强度（计算/访存比）。
+
+\textbf{不喜欢}：复杂控制流（分支）；递归与动态数据结构；随机内存访问。
+
+\textbf{对优化算法的启示}：矩阵运算天然适合 GPU；SGD 可数据并行；一些“高级”算法（精确二阶法、复杂线搜索）可能不如“朴素”的一阶法 $+$ 简单预条件。这就是 Adam、Muon 这类优化器的设计语境：\textbf{每个算法我们都要问——理论复杂度？能否并行、怎么并行？GPU 上的实际表现？}
+\end{keypoint}
+
+\begin{complexitybox}[经典思维 vs GPU 时代]
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+经典思维 & GPU 时代\\
+\midrule
+$O(n\log n)$ 最优 & 并行 $O(n^2)$ 可能更快\\
+减少 FLOPs & 减少 IO（内存访问）\\
+二阶方法 & 一阶 $+$ 简单预条件\\
+小 batch 精确 & 大 batch 高效\\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{complexitybox}
+
+%========================================
+\section{实验}
+%========================================
+
+\subsection{实验 1a：TSP——结构的力量}
+
+\begin{experiment}[TSP 三种算法实现]
+\begin{lstlisting}
+import numpy as np
+from itertools import permutations
+import time
+
+def generate_cities(n, seed=42):
+    np.random.seed(seed)
+    return np.random.rand(n, 2) * 100      # 100x100 的区域
+
+def total_distance(tour, cities):
+    n = len(tour)
+    return sum(np.linalg.norm(cities[tour[i]] - cities[tour[(i+1) % n]])
+               for i in range(n))
+
+# ===== 方法 1: 暴力枚举 O(n!) =====
+def tsp_brute_force(cities):
+    n = len(cities)
+    best_tour, best_dist = None, float('inf')
+    for perm in permutations(range(1, n)):      # 固定起点 0
+        tour = (0,) + perm
+        d = total_distance(tour, cities)
+        if d < best_dist:
+            best_dist, best_tour = d, tour
+    return list(best_tour), best_dist
+
+# ===== 方法 2: 最近邻贪心 O(n^2) =====
+def tsp_greedy(cities):
+    n = len(cities)
+    visited = [False] * n
+    tour = [0]; visited[0] = True
+    for _ in range(n - 1):
+        last = tour[-1]
+        nxt = min((j for j in range(n) if not visited[j]),
+                  key=lambda j: np.linalg.norm(cities[last] - cities[j]))
+        tour.append(nxt); visited[nxt] = True
+    return tour, total_distance(tour, cities)
+
+# ===== 方法 3: 2-opt 局部搜索 =====
+def tsp_2opt(cities, tour):
+    tour = list(tour); n = len(tour)
+    improved = True
+    while improved:
+        improved = False
+        for i in range(n - 1):
+            for j in range(i + 2, n):
+                new = tour[:i+1] + tour[i+1:j+1][::-1] + tour[j+1:]
+                if total_distance(new, cities) < total_distance(tour, cities):
+                    tour, improved = new, True
+    return tour, total_distance(tour, cities)
+\end{lstlisting}
+\end{experiment}
+
+\begin{experiment}[对比实验]
+\begin{lstlisting}
+for n in [8, 10, 12]:
+    cities = generate_cities(n)
+    t = time.time(); _, d_bf = tsp_brute_force(cities); t_bf = time.time() - t
+    t = time.time(); tour_g, d_g = tsp_greedy(cities); t_g = time.time() - t
+    t = time.time(); _, d_2 = tsp_2opt(cities, tour_g); t_2 = time.time() - t
+    print(f"n={n}: 暴力 {d_bf:.2f} ({t_bf:.4f}s) | "
+          f"贪心 {d_g:.2f} (+{(d_g/d_bf-1)*100:.1f}%) | "
+          f"贪心+2opt {d_2:.2f} (+{(d_2/d_bf-1)*100:.1f}%)")
+\end{lstlisting}
+\textbf{典型现象}（具体数字因机器而异）：
+\begin{itemize}
+    \item $n=12$ 时暴力枚举需要数分钟，$n=15$ 需要数小时，$n=20$ 不可行；
+    \item 贪心瞬间完成，但通常有 5--10\% 的误差；
+    \item 贪心 $+$ 2-opt 同样几乎瞬间完成，且在这些小规模实例上经常直接找到最优解。
+\end{itemize}
+\textbf{为什么 2-opt 这么有效？}因为好的 TSP 解没有交叉，而 2-opt 恰好消除交叉——\textbf{利用问题的几何结构，比暴力搜索高效得多}。
+\end{experiment}
+
+\subsection{实验 1b：GPU 并行 vs CPU 顺序}
+
+\begin{experiment}[矩阵乘法：NumPy vs CuPy]
+\begin{lstlisting}
+import numpy as np, time
+try:
+    import cupy as cp; HAS_GPU = True
+except ImportError:
+    HAS_GPU = False
+
+def benchmark_matmul(n, device='cpu', reps=10):
+    xp = np if device == 'cpu' else cp
+    A = xp.random.randn(n, n).astype(xp.float32)
+    B = xp.random.randn(n, n).astype(xp.float32)
+    _ = A @ B                                  # 预热
+    if device == 'gpu': cp.cuda.Stream.null.synchronize()
+    t = time.time()
+    for _ in range(reps):
+        C = A @ B
+    if device == 'gpu': cp.cuda.Stream.null.synchronize()   # GPU 异步, 必须同步
+    el = (time.time() - t) / reps
+    return el, 2 * n**3 / el / 1e9             # 秒, GFLOP/s
+
+for n in [256, 512, 1024, 2048, 4096]:
+    tc, _ = benchmark_matmul(n, 'cpu')
+    if HAS_GPU:
+        tg, _ = benchmark_matmul(n, 'gpu')
+        print(f"{n:5d} | CPU {tc:.4f}s | GPU {tg:.4f}s | {tc/tg:6.1f}x")
+\end{lstlisting}
+\textbf{典型现象}：小矩阵时 GPU 优势有限（启动开销、数据量小）；$n\ge1024$ 后加速比可达两个数量级以上。注意 GPU 计时必须 \texttt{synchronize}，否则测到的只是“提交任务”的时间。
+\end{experiment}
+
+\begin{experiment}[前缀和：顺序 $O(n)$ vs 并行 $O(\log n)$ 深度]
+\begin{lstlisting}
+def sequential_prefix_sum(arr):
+    out = np.zeros_like(arr); out[0] = arr[0]
+    for i in range(1, len(arr)):
+        out[i] = out[i-1] + arr[i]      # 必须等待前一个
+    return out
+
+def parallel_prefix_sum(arr):          # Hillis-Steele 扫描, 每轮全部并行
+    out = arr.copy(); k = 1
+    while k < len(out):
+        out[k:] = out[k:] + out[:-k]   # 一条向量指令 = 一轮
+        k *= 2
+    return out                          # log2(n) 轮
+\end{lstlisting}
+顺序版本 $n-1$ 步、每步 1 个操作；并行版本 $\log_2 n$ 轮、每轮最多 $n$ 个独立操作（Blelloch 版本总工作量仍为 $O(n)$）。\textbf{同样的问题，换一种“可并行”的写法，GPU 上就快得多。}
+\end{experiment}
+
+%========================================
+\section{第一部分总结与思考题}
+%========================================
+
+\begin{blackboard}[面对困难问题的四步（再强调）]
+\begin{enumerate}
+    \item \textbf{意识到问题有多难}：和哥德巴赫一样（不可判定）？NP-难？还是多项式可解？
+    \item \textbf{知道自己最差能做什么}：暴力枚举、随机搜索、拉格朗日乘子写个 heuristic——至少有个 baseline。
+    \item \textbf{寻找特殊结构}：凸性？稀疏？低秩？图结构？没有万能算法。
+    \item \textbf{考虑硬件}：并行度、内存模式、计算/访存比。
+\end{enumerate}
+\end{blackboard}
+
+\begin{keypoint}[要点]
+\begin{enumerate}
+    \item \textbf{计算的形式化}：图灵机是计算的“通用货币”，四种计算模型等价。
+    \item \textbf{计算的边界}：停机问题不可判定；数学证明 $=$ 判定停机；简单规则可产生不可预测的行为。
+    \item \textbf{复杂度层次}：P 能快速求解，NP 能快速验证，NP-完全是 NP 中最难的；SAT 能表达一切 NP 问题；2-SAT 到 3-SAT 是相变。
+    \item \textbf{研究框架}：上限是本质难度，下限是暴力方法，中间是发现结构、设计方法。
+    \item \textbf{GPU 视角}：并行度 $>$ 复杂度；简单可并行的算法可能更快。
+\end{enumerate}
+\end{keypoint}
+
+\begin{blackboard}[思考题]
+\begin{enumerate}
+    \item 设计一个图灵机，判断输入的二进制数是否为偶数（提示：只看最后一位）。
+    \item 以下哪些是 NP-完全的：(a) 欧拉回路；(b) 哈密顿回路；(c) 最大匹配；(d) 最大独立集？
+    \item 用对角化论证简述停机问题不可判定，并解释它为什么构成“优化的上限”。
+    \item 将 $K_3$ 的 3-着色写成 SAT，数出变量与子句个数，并验证满足赋值恰好对应 6 种合法着色；换成 $K_4$ 时为何不可满足？
+    \item 以背包问题为例，说明贪心近似、动态规划、FPTAS 分别利用了哪一层结构。
+    \item 设算法 A 为 $O(n^2)$ 且完全可并行，算法 B 为 $O(n\log n)$ 且本质串行。在 $p$ 个处理器上 A 的并行时间是多少？$n,p$ 满足什么关系时 A 更快？
+    \item 为什么 GPU 上的矩阵乘法不用 Strassen 算法？
+    \item 凸优化问题属于 P 还是 NP-难？这对深度学习意味着什么？
+    \item （编程）实现暴力 SAT 求解器；随机生成 $n=20$ 的 3-SAT 实例，画出可满足概率随子句密度 $m/n$ 的变化，观察 $m/n\approx4.27$ 附近的相变。
+\end{enumerate}
+\end{blackboard}
+
+%========================================
+\section{过渡：凸性是最重要的结构}
+
+\begin{blackboard}[从“难”到“易”]
+回顾本节：
+\begin{itemize}
+    \item 一般的优化问题可以任意难（不可计算、NP-难）；
+    \item 局部搜索（2-opt、梯度下降）只能保证局部最优；
+    \item 2-SAT vs 3-SAT：\textbf{一点点结构差异，难度天差地别}。
+\end{itemize}
+于是自然的问题是：\textbf{有没有一类足够广、又保证“局部最优 $=$ 全局最优”、并且多项式时间可解的问题？}
+答案就是\textbf{凸优化}：
+\[
+    \text{局部最优} = \text{全局最优},\quad \nabla f(x^\star)=0\ \text{即充分},\quad \text{对偶给出最优性证书}.
+\]
+\end{blackboard}
+
+\begin{center}
+\begin{tikzpicture}[scale=1]
+    \begin{scope}
+        \draw[-{Stealth}] (-0.2,0) -- (5.2,0);
+        \draw[thick, myred, domain=0.2:4.8, samples=150, smooth] plot (\x, {0.6*sin(deg(2.2*\x)) + 0.12*(\x-2.5)^2 + 1.2});
+        \fill[myred] (1.95,0.62) circle (2pt);
+        \node[font=\small, align=center] at (2.5,-0.6) {非凸：多个局部极小，可能 NP-难};
+    \end{scope}
+    \begin{scope}[xshift=7.5cm]
+        \draw[-{Stealth}] (-0.2,0) -- (5.2,0);
+        \draw[thick, mygreen!60!black, domain=0.3:4.7, samples=100, smooth] plot (\x, {0.3*(\x-2.5)^2 + 0.5});
+        \fill[mygreen!60!black] (2.5,0.5) circle (2pt);
+        \node[font=\small, align=center] at (2.5,-0.6) {凸：唯一的极值点集合，局部即全局};
+    \end{scope}
+\end{tikzpicture}
+\end{center}
+
+\begin{keypoint}[第一点小结]
+\begin{enumerate}
+    \item \textbf{图灵机}定义了“算”；\textbf{停机问题}不可判定；哥德巴赫猜想 $=$ 一个程序会不会停——这是\textbf{上限}。
+    \item \textbf{P vs NP}：验证容易不代表求解容易；SAT 通过 Cook--Levin 能表达一切 NP 问题；归约把难度传递下去。
+    \item \textbf{下限}是暴力枚举；\textbf{科研 $=$ 在中间发现结构，开发针对性的方法}。
+    \item 贪心、DP、分治、松弛、随机化、对偶：\textbf{算法与优化是同一件事的两面}。
+    \item 下一步：凸性——最重要、最“值钱”的结构。
+\end{enumerate}
+\end{keypoint}

@@ -1,0 +1,433 @@
+%========================================
+\section{凸优化算法：单纯形法与内点法}
+%========================================
+
+上一节我们说明了凸优化为什么``简单''：局部最优就是全局最优，最优性可以用一个可计算的证书来验证。但``简单''是结构上的说法，真正落到计算机上还要回答：\textbf{用什么算法，走多少步，每步花多少代价？}
+
+线性规划（LP）是最干净的试验场。历史上围绕 LP 出现了两条完全不同的算法路线：
+\begin{itemize}
+  \item \textbf{单纯形法}（Dantzig, 1947）：沿着可行多面体的\textbf{边界}，从一个顶点跳到相邻顶点；
+  \item \textbf{内点法}（Karmarkar, 1984；原始对偶路径跟踪）：从可行域\textbf{内部}出发，沿一条光滑的``中心路径''逼近最优点。
+\end{itemize}
+两条路线的对比，正好呈现了本课程反复出现的主题：\textbf{组合视角 vs 连续视角}，\textbf{最坏情形 vs 实际表现}，\textbf{串行精确 vs 并行近似}。
+
+\begin{insight}[一句话对比]
+单纯形法是在``棱上爬山''，每一步都是一个精确的组合对象（一组基）；内点法是在``山体内部走隧道''，每一步都是一次 Newton 迭代。前者最坏指数、实际很快；后者理论多项式、每步更贵但步数极少。
+\end{insight}
+
+%----------------------------------------
+\subsection{LP 的标准形与多面体几何}
+%----------------------------------------
+
+\begin{blackboard}[LP 标准形]
+\[
+\boxed{\;\min_{x\in\mathbb{R}^n}\ c^T x \quad \text{s.t.}\quad Ax=b,\ \ x\ge 0\;}
+\qquad A\in\mathbb{R}^{m\times n},\ \operatorname{rank}(A)=m\le n .
+\]
+任何 LP 都可以化为标准形：
+\begin{itemize}
+  \item $\max c^Tx \;\Longrightarrow\; \min (-c)^Tx$；
+  \item 不等式 $a_i^Tx\le b_i \;\Longrightarrow\; a_i^Tx + s_i = b_i,\ s_i\ge 0$（引入\textbf{松弛变量}）；
+  \item 自由变量 $x_j\in\mathbb{R} \;\Longrightarrow\; x_j = x_j^+ - x_j^-$，$x_j^\pm\ge 0$。
+\end{itemize}
+\end{blackboard}
+
+我们沿用第 2 周用过的\textbf{生产计划}例子，整节都用它做手算。
+
+\begin{blackboard}[贯穿例子：生产计划]
+产品 A 利润 40 元，耗机器 2 小时、原料 3 kg；产品 B 利润 30 元，耗机器 1 小时、原料 2 kg；每天机器至多 100 小时、原料至多 120 kg。
+\[
+\begin{aligned}
+\max\quad & 40x_1 + 30x_2\\
+\text{s.t.}\quad & 2x_1 + x_2 \le 100 \quad\text{（机器）}\\
+& 3x_1 + 2x_2 \le 120 \quad\text{（原料）}\\
+& x_1,x_2\ge 0 .
+\end{aligned}
+\]
+加入松弛变量 $s_1,s_2$，标准形为（$n=4,\ m=2$）
+\[
+\min\ -40x_1-30x_2 \quad\text{s.t.}\quad
+\begin{bmatrix} 2 & 1 & 1 & 0\\ 3 & 2 & 0 & 1\end{bmatrix}
+\begin{bmatrix} x_1\\x_2\\s_1\\s_2\end{bmatrix}
+=\begin{bmatrix}100\\120\end{bmatrix},\quad x_1,x_2,s_1,s_2\ge 0 .
+\]
+\end{blackboard}
+
+\begin{center}
+\begin{tikzpicture}[x=0.11cm,y=0.06cm]
+  % feasible region
+  \fill[myblue!15] (0,0) -- (40,0) -- (0,60) -- cycle;
+  \draw[->] (-3,0) -- (58,0) node[right] {$x_1$};
+  \draw[->] (0,-5) -- (0,110) node[above] {$x_2$};
+  % constraints
+  \draw[myred, thick] (0,100) -- (50,0); \node[myred, right] at (14,74) {\small 机器 $2x_1+x_2=100$（冗余）};
+  \draw[mygreen!70!black, thick] (0,60) -- (40,0);
+  \node[mygreen!70!black, right] at (22,40) {\small 原料 $3x_1+2x_2=120$};
+  \draw[mygreen!70!black, thin] (21,32) -- (24,38);
+  % vertices
+  \fill (0,0) circle (1.2pt) node[below left] {\small $(0,0)$};
+  \fill (40,0) circle (1.2pt) node[below] {\small $(40,0)$};
+  \fill[myred] (0,60) circle (1.6pt) node[left] {\small $(0,60)^\star$};
+  % objective direction
+  \draw[->, very thick, myorange] (6,6) -- (14,12) node[above left] {\small $c$};
+  % iso-profit line through optimum
+  \draw[dashed, myorange] (0,60) -- (45,0); \node[myorange, right] at (40,12) {\small 等利润线 $z=1800$};
+  % ticks
+  \foreach \t in {20,40} \draw (\t,1.5) -- (\t,-1.5);
+  \foreach \t in {20,40,60,80,100} \draw (0.8,\t) -- (-0.8,\t) node[left] {\tiny \t};
+\end{tikzpicture}
+\end{center}
+
+\begin{remark}
+这个例子里机器约束 $2x_1+x_2\le 100$ 在可行域上\textbf{从不起作用}：原料约束推出 $x_1\le 40$ 且 $x_2\le 60-\tfrac32x_1$，从而 $2x_1+x_2\le 60+\tfrac12x_1\le 80<100$。可行域是三角形，三个顶点 $(0,0),(40,0),(0,60)$。目标值分别是 $0,\,1600,\,1800$，所以最优解是 $(0,60)$，最优值 1800。后面我们会看到：这个``冗余约束''的影子价格恰好为 0。
+\end{remark}
+
+\subsubsection{多面体、顶点与基本可行解}
+
+\begin{definition}[多面体与顶点]
+$P=\{x: Ax=b,\ x\ge 0\}$ 是一个（凸）\textbf{多面体}。点 $x\in P$ 称为\textbf{顶点}（极点），如果它不能写成 $P$ 中两个不同点的严格凸组合：
+\[
+x=\theta y+(1-\theta)z,\ y,z\in P,\ \theta\in(0,1)\ \Longrightarrow\ y=z=x .
+\]
+\end{definition}
+
+顶点是几何概念；单纯形法需要一个\textbf{代数}概念才能在计算机上操作。
+
+\begin{definition}[基与基本可行解]
+从 $A$ 的 $n$ 列中选出 $m$ 个线性无关的列，下标集合记为 $\mathcal{B}$（\textbf{基}），其余记为 $\mathcal{N}$（非基）。对应地把 $A$ 拆成 $A=[B\ \ N]$，$x=(x_B,x_N)$。令 $x_N=0$，解出
+\[
+x_B=B^{-1}b .
+\]
+这样得到的 $x$ 称为\textbf{基本解}；若还满足 $x_B\ge 0$，称为\textbf{基本可行解}（BFS）。
+\end{definition}
+
+\begin{theorem}[顶点 $=$ 基本可行解]\label{thm:vertex-bfs}
+对 $P=\{x:Ax=b,x\ge 0\}$，$\operatorname{rank}A=m$，下列等价：
+\begin{enumerate}
+  \item $x$ 是 $P$ 的顶点；
+  \item $x$ 是一个基本可行解，即 $\{A_j : x_j>0\}$ 线性无关（可补全成一组基）。
+\end{enumerate}
+\end{theorem}
+
+
+\begin{theorem}[LP 基本定理]
+若标准形 LP 可行且最优值有限，则\textbf{一定存在一个最优解是顶点}（基本可行解）。
+\end{theorem}
+
+
+\begin{keypoint}[把连续问题变成有限搜索]
+基最多有 $\binom{n}{m}$ 个，所以 LP 在原理上是一个\textbf{有限}问题：枚举所有基、检查可行性、比较目标值即可。但 $\binom{n}{m}$ 是指数级——这就是第一节``最平凡的方法''给出的下限。单纯形法的思想是：\textbf{不枚举，只沿着改进的方向在相邻顶点之间走。}
+\end{keypoint}
+
+\begin{blackboard}[例子中的基与顶点]
+标准形有 4 个变量、2 个约束，最多 $\binom{4}{2}=6$ 个基：
+\begin{center}
+\begin{tabular}{cccc}
+\toprule
+基 $\mathcal{B}$ & 基本解 $(x_1,x_2,s_1,s_2)$ & 可行？ & 对应顶点 \\
+\midrule
+$\{s_1,s_2\}$ & $(0,0,100,120)$ & \checkmark & $(0,0)$ \\
+$\{x_1,s_1\}$ & $(40,0,20,0)$ & \checkmark & $(40,0)$ \\
+$\{x_2,s_1\}$ & $(0,60,40,0)$ & \checkmark & $(0,60)$ \\
+$\{x_1,s_2\}$ & $(50,0,0,-30)$ & $\times$ & \\
+$\{x_2,s_2\}$ & $(0,100,0,-80)$ & $\times$ & \\
+$\{x_1,x_2\}$ & $(80,-60,0,0)$ & $\times$ & \\
+\bottomrule
+\end{tabular}
+\end{center}
+6 个基本解里只有 3 个可行，恰好对应三角形的 3 个顶点。不可行的三个是约束直线的交点但落在可行域外。
+\end{blackboard}
+
+%----------------------------------------
+\subsection{单纯形法：在顶点之间爬山}
+%----------------------------------------
+
+\subsubsection{一步迭代需要回答的三个问题}
+
+设当前基为 $\mathcal{B}$，基本可行解 $x_B=B^{-1}b\ge 0$，$x_N=0$。由 $Bx_B+Nx_N=b$ 得
+\[
+x_B = B^{-1}b - B^{-1}N x_N .
+\]
+代入目标：
+\[
+c^Tx = c_B^T x_B + c_N^T x_N = \underbrace{c_B^TB^{-1}b}_{\text{当前目标值}} + \underbrace{\bigl(c_N - N^T B^{-T}c_B\bigr)^T}_{\bar c_N^T\ :\ \text{既约成本}} x_N .
+\]
+
+\begin{definition}[单纯形乘子与既约成本]
+令 $y = B^{-T}c_B$（\textbf{单纯形乘子}），非基变量 $j$ 的\textbf{既约成本}（检验数）为
+\[
+\bar c_j = c_j - A_j^T y .
+\]
+\end{definition}
+
+于是一步迭代只需回答：
+
+\begin{enumerate}
+  \item \textbf{当前是否最优？}（最优性检验）若所有 $\bar c_j\ge 0$，任何非基变量从 0 增加都不能降低目标——当前顶点最优。
+  \item \textbf{往哪走？}（进基）选一个 $\bar c_q<0$ 的非基变量 $x_q$ 增大。
+  \item \textbf{走多远？}（出基，比值检验）$x_q$ 增大 $t$ 时，$x_B(t)=x_B - t\,d$，$d=B^{-1}A_q$。为保持 $x_B\ge 0$，
+  \[
+  t^\star = \min_{i:\ d_i>0} \frac{(x_B)_i}{d_i},
+  \]
+  达到最小值的那个基变量变成 0，离开基。若所有 $d_i\le 0$，则 $t$ 可以无限大，LP \textbf{无界}。
+\end{enumerate}
+
+\begin{insight}[既约成本就是对偶可行性]
+最优性条件 $\bar c = c - A^Ty \ge 0$ 正是对偶问题 $\max b^Ty\ \text{s.t.}\ A^Ty\le c$ 的\textbf{对偶可行性}；而 $x_N=0$、$\bar c_B=0$ 自动满足\textbf{互补松弛}。所以单纯形法的本质是：\textbf{始终保持原始可行与互补松弛，逐步争取对偶可行。}这一点在第三节的 KKT 条件中会再次出现。
+\end{insight}
+
+
+\subsubsection{完整手算：生产计划}
+
+为了与直觉保持一致，下面用\textbf{最大化}形式直接手算（等价于对 $-c$ 最小化，判据变为``既约利润 $>0$ 就还能改进''）。我们使用``字典''（dictionary）写法：把基变量和目标写成非基变量的函数。
+
+\begin{blackboard}[第 0 步：初始字典，基 $\{s_1,s_2\}$，顶点 $(0,0)$]
+\[
+\begin{aligned}
+s_1 &= 100 - 2x_1 - \phantom{0}x_2\\
+s_2 &= 120 - 3x_1 - 2x_2\\
+\hline
+z &= \phantom{00}0 + 40x_1 + 30x_2
+\end{aligned}
+\]
+\begin{itemize}
+  \item 最优性检验：$x_1,x_2$ 的系数 $40,30>0$，还能改进。
+  \item 进基（Dantzig 规则：系数最大）：$x_1$。
+  \item 比值检验：$s_1\ge 0 \Rightarrow x_1\le 100/2=50$；$s_2\ge 0\Rightarrow x_1\le 120/3=\mathbf{40}$。取最小 40，$s_2$ 出基。
+\end{itemize}
+\end{blackboard}
+
+\begin{blackboard}[第 1 步：基 $\{x_1,s_1\}$，顶点 $(40,0)$]
+由第二行解出 $x_1 = 40 - \tfrac23 x_2 - \tfrac13 s_2$，代入其余行：
+\[
+\begin{aligned}
+x_1 &= 40 - \tfrac23 x_2 - \tfrac13 s_2\\
+s_1 &= 20 + \tfrac13 x_2 + \tfrac23 s_2\\
+\hline
+z &= 1600 + \tfrac{10}{3}x_2 - \tfrac{40}{3}s_2
+\end{aligned}
+\]
+\begin{itemize}
+  \item 最优性检验：$x_2$ 的系数 $\tfrac{10}{3}>0$，还能改进。
+  \item 进基：$x_2$。
+  \item 比值检验：$x_1\ge 0\Rightarrow x_2\le 40/(2/3)=\mathbf{60}$；$s_1$ 这一行 $x_2$ 的系数为正（$s_1$ 随 $x_2$ 增大而增大），不构成限制。$x_1$ 出基。
+\end{itemize}
+\end{blackboard}
+
+\begin{blackboard}[第 2 步：基 $\{x_2,s_1\}$，顶点 $(0,60)$]
+由第一行解出 $x_2 = 60 - \tfrac32 x_1 - \tfrac12 s_2$，代入：
+\[
+\begin{aligned}
+x_2 &= 60 - \tfrac32 x_1 - \tfrac12 s_2\\
+s_1 &= 40 - \tfrac12 x_1 + \tfrac12 s_2\\
+\hline
+z &= 1800 - 5x_1 - 15 s_2
+\end{aligned}
+\]
+所有非基变量系数 $-5,-15<0$：\textbf{最优}。$x^\star=(0,60)$，$z^\star=1800$，机器剩余 $s_1=40$ 小时。
+\end{blackboard}
+
+
+\begin{center}
+\begin{tikzpicture}[x=0.11cm,y=0.06cm]
+  \fill[myblue!15] (0,0) -- (40,0) -- (0,60) -- cycle;
+  \draw[->] (-3,0) -- (55,0) node[right] {$x_1$};
+  \draw[->] (0,-5) -- (0,75) node[above] {$x_2$};
+  \draw[mygreen!70!black, thick] (0,60) -- (40,0);
+  \fill (0,0) circle (1.4pt) node[below left] {\small 第0步 $z{=}0$};
+  \fill (40,0) circle (1.4pt) node[below] {\small 第1步 $z{=}1600$};
+  \fill[myred] (0,60) circle (1.8pt) node[left] {\small 第2步 $z{=}1800$};
+  \draw[->, ultra thick, myred] (0.5,0) -- (39,0);
+  \draw[->, ultra thick, myred] (40,0) -- (1,58.5);
+  \draw[->, thick, dashed, mypurple] (0,0.5) -- (0,58.5);
+  \node[mypurple, right] at (1,30) {\small 若先选 $x_2$：一步到达};
+\end{tikzpicture}
+\end{center}
+
+\begin{insight}[三个值得在课堂上停下来的观察]
+\begin{enumerate}
+  \item \textbf{路径沿着边}：每次转轴都是从一个顶点沿多面体的一条棱走到相邻顶点，目标单调上升。
+  \item \textbf{进基规则影响步数}：Dantzig 规则贪心地选``单位增量利润最大''的 $x_1$，结果绕了远路；若先选 $x_2$，一步就到最优。局部最陡 $\ne$ 全局最短——这是贪心算法的老问题，也为下面的 Klee--Minty 例子埋下伏笔。
+  \item \textbf{影子价格免费得到}：最终表中松弛变量的既约成本取负就是对偶解 $y^\star=(0,15)$：机器的影子价格为 0（机器有 40 小时剩余，约束不紧），原料的影子价格为每 kg 15 元。验证对偶：$\min 100y_1+120y_2$，$2y_1+3y_2\ge 40$，$y_1+2y_2\ge 30$，$y\ge 0$，在 $y=(0,15)$ 处目标为 $1800=z^\star$——\textbf{零对偶间隙}。$x_1$ 的既约成本 $-5$ 也有含义：每生产一个 A，消耗 3 kg 原料（价值 $3\times 15=45$ 元），只赚 40 元，净亏 5 元。
+\end{enumerate}
+\end{insight}
+
+\noindent\textbf{两点补充}：（1）一般情形原点未必可行，需要先用\textbf{两阶段法}（引入人工变量求一个可行基）；（2）退化顶点处可能循环，用 \textbf{Bland 最小下标规则}可保证有限步终止。
+
+\subsubsection{单纯形法有多快？最坏情形 vs 实际表现}
+
+\begin{blackboard}[Klee--Minty 立方体（1972）：最坏情形是指数的]
+\[
+\begin{aligned}
+\max\quad & \sum_{j=1}^n 10^{\,n-j}\,x_j\\
+\text{s.t.}\quad & 2\sum_{j=1}^{i-1} 10^{\,i-j}x_j + x_i \le 100^{\,i-1},\quad i=1,\dots,n,\\
+& x\ge 0 .
+\end{aligned}
+\]
+可行域是一个被``压扁''的 $n$ 维立方体，有 $2^n$ 个顶点。从原点出发、用 Dantzig 规则，单纯形法会\textbf{依次访问全部 $2^n$ 个顶点}才到达最优点 $(0,\dots,0,100^{n-1})$。
+\end{blackboard}
+
+
+\begin{keypoint}[单纯形法的悖论]
+最坏情况指数，但五十年来工程实践无敌：实际问题通常 $O(m)$ 到 $O(3m)$ 步就结束，总体近似 $O(m^2n)$。原因：实际问题的多面体``看起来''像球体（顶点数少、直径小），随机转轴规则下期望步数为 $O(m)$。理论上 LP 的多项式可解性要等到 Khachiyan 的椭球法（1979），而兼具理论与实践效率的是下面的内点法。
+\end{keypoint}
+
+\begin{insight}[与第一节的呼应]
+这是``最坏情形复杂度''与``实际难度''分离的经典案例。复杂性理论告诉我们问题在最坏情形有多难；而算法设计的艺术常常在于：\textbf{实际遇到的实例具有最坏情形没有的结构}。后面讲神经网络优化时，我们会再次看到这种分离——非凸问题最坏情形 NP-hard，但 SGD 在实际网络上表现良好。
+\end{insight}
+
+
+%----------------------------------------
+\subsection{内点法：从内部逼近}
+%----------------------------------------
+
+\subsubsection{思想：把不等式约束``软化''}
+
+单纯形法的困难在于：顶点数量是组合爆炸的，而它只能沿着边界走。内点法换一个角度：\textbf{不碰边界，用一个在边界处趋于无穷的函数把可行域内部``撑开''}，把带不等式约束的问题变成一系列\textbf{光滑无约束}（只有等式约束）问题，然后用 Newton 法求解。
+
+\begin{definition}[对数障碍函数]
+对标准形 LP，定义
+\[
+\phi(x) = -\sum_{i=1}^n \log x_i ,\qquad \operatorname{dom}\phi = \{x>0\}.
+\]
+障碍子问题：
+\[
+\min_x\ c^Tx + \mu\,\phi(x) = c^Tx - \mu\sum_{i=1}^n \log x_i \quad\text{s.t.}\quad Ax=b,
+\]
+其中 $\mu>0$ 是障碍参数。
+\end{definition}
+
+\begin{itemize}
+  \item $x_i\to 0^+$ 时 $-\log x_i\to+\infty$：迭代点自动远离边界，无需显式处理 $x\ge 0$；
+  \item $\phi$ 严格凸，Hessian $\nabla^2\phi(x)=X^{-2}$（$X=\operatorname{diag}(x)$），所以障碍子问题是严格凸的，有唯一解 $x(\mu)$；
+  \item $\mu\to 0$ 时，障碍项的影响消失，$x(\mu)\to x^\star$。
+\end{itemize}
+
+\begin{definition}[中心路径]
+曲线 $\{x(\mu): \mu>0\}$ 称为\textbf{中心路径}。$\mu\to\infty$ 时，$x(\mu)$ 趋于可行域的\textbf{解析中心}（$\arg\max\sum\log x_i$）；$\mu\to 0$ 时，$x(\mu)$ 趋于最优解（若最优解不唯一，趋于最优面的解析中心）。
+\end{definition}
+
+\subsubsection{中心路径 $=$ 扰动的 KKT 条件}
+
+写出障碍子问题的最优性条件。引入等式约束乘子 $y$：
+\[
+c - \mu X^{-1}\mathbf{1} - A^Ty = 0 ,\qquad Ax=b .
+\]
+定义 $s = \mu X^{-1}\mathbf{1}$，即 $x_i s_i=\mu$，上式变为
+
+\begin{keypoint}[中心路径方程]
+\[
+\boxed{
+\begin{aligned}
+A^Ty + s &= c, && \text{（对偶可行）}\\
+Ax &= b, && \text{（原始可行）}\\
+x_i s_i &= \mu,\ \ i=1,\dots,n, && \text{（扰动互补松弛）}\\
+x>0,\ s&>0 .
+\end{aligned}}
+\]
+将它与 LP 的 KKT 条件比较：唯一的区别是互补松弛 $x_is_i=0$ 被\textbf{松弛成} $x_is_i=\mu$。
+\end{keypoint}
+
+\begin{insight}[对偶间隙等于 $n\mu$]
+在中心路径上，$(x(\mu),y(\mu),s(\mu))$ 同时是原始可行、对偶可行的，对偶间隙
+\[
+c^Tx - b^Ty = (A^Ty+s)^Tx - (Ax)^Ty = s^Tx = \sum_i x_is_i = n\mu .
+\]
+所以\textbf{$\mu$ 就是``每个坐标上的对偶间隙''}。把 $\mu$ 降到 $\varepsilon/n$，就得到 $\varepsilon$-最优解，并且附带一个对偶证书。这正是第三节``对偶间隙''概念最直接的算法化身。
+\end{insight}
+
+对比单纯形法：
+\begin{center}
+\begin{tabular}{lcc}
+\toprule
+KKT 的三组条件 & 单纯形法 & 原始对偶内点法 \\
+\midrule
+原始可行 $Ax=b,\ x\ge 0$ & 始终保持 & 始终保持（或渐近满足） \\
+对偶可行 $A^Ty+s=c,\ s\ge 0$ & 迭代争取 & 始终保持（或渐近满足） \\
+互补松弛 $x_is_i=0$ & 始终保持 & 迭代争取：$x_is_i=\mu\to 0$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsubsection{在例子上画出中心路径}
+
+对生产计划问题（不等式形式），障碍子问题是
+\[
+\max\ 40x_1+30x_2 + \mu\bigl[\log x_1 + \log x_2 + \log(100-2x_1-x_2) + \log(120-3x_1-2x_2)\bigr].
+\]
+对一系列 $\mu$ 用 Newton 法数值求解，得到下面的路径：
+
+\begin{center}
+\begin{tikzpicture}[x=0.14cm,y=0.08cm]
+  \fill[myblue!12] (0,0) -- (40,0) -- (0,60) -- cycle;
+  \draw[->] (-3,0) -- (48,0) node[right] {$x_1$};
+  \draw[->] (0,-4) -- (0,72) node[above] {$x_2$};
+  \draw[mygreen!70!black, thick] (0,60) -- (40,0);
+  % central path
+  \draw[very thick, myorange, smooth] plot coordinates {
+    (10.91,17.99) (11.53,19.66) (12.49,22.91) (13.13,27.06) (12.86,32.80)
+    (10.83,39.75) (7.76,46.34) (4.79,51.80) (2.68,55.48) (1.33,57.77)
+    (0.59,59.02) (0.20,59.67) (0.06,59.90)};
+  \foreach \p in {(10.91,17.99),(12.49,22.91),(12.86,32.80),(10.83,39.75),(7.76,46.34),(4.79,51.80),(2.68,55.48),(1.33,57.77)}
+     \fill[myorange!70!black] \p circle (1.3pt);
+  \node[right, font=\small] at (11.5,17) {解析中心 $\mu\to\infty$};
+  \node[right, font=\small] at (13.5,32.8) {$\mu=250$};
+  \node[right, font=\small] at (11.3,40) {$\mu=120$};
+  \node[right, font=\small] at (8.3,46.5) {$\mu=60$};
+  \node[right, font=\small] at (5.3,52) {$\mu=30$};
+  \fill[myred] (0,60) circle (2pt) node[left] {\small $x^\star=(0,60)$};
+  % simplex path for contrast
+  \draw[->, thick, dashed, myblue] (0.3,0.3) -- (39,0.3);
+  \draw[->, thick, dashed, myblue] (39.5,1) -- (1.2,58.5);
+  \node[myblue, below, font=\small] at (20,-1.5) {单纯形路径（沿边）};
+\end{tikzpicture}
+\end{center}
+
+橙色曲线是中心路径：从可行域``最中心''的点出发，随 $\mu$ 减小平滑地逼近最优顶点，全程不碰边界；蓝色虚线是单纯形法的路径，沿着边界走。
+
+\subsubsection{每一步做什么：Newton 法}
+
+实践中不必精确求解每个障碍子问题：对当前 $\mu$ 做一到几步 \textbf{Newton 迭代}（利用 Hessian 二阶信息）回到中心路径附近，再把 $\mu$ 缩小一个常数倍（等价于把 $t=1/\mu$ 放大），如此反复。原始对偶版本直接对上面的中心路径方程做 Newton 步，每步解一个 $m\times m$ 的对称正定线性系统 $ADA^T\Delta y=r$（$D=XS^{-1}$），代价 $O(n^3)$（稠密）或在稀疏/结构化情形下更快。
+
+\begin{complexitybox}[内点法的复杂度]
+\begin{itemize}
+  \item \textbf{每步（Newton 迭代）}：$O(n^3)$；
+  \item \textbf{总步数}：$O(\sqrt{n}\log(1/\varepsilon))$——这是\textbf{多项式时间}！来源：每次 $\mu$ 缩小常数倍，中心路径的总``弯折程度''（自协调参数）为 $O(\sqrt n)$；
+  \item \textbf{总体}：$O(n^{3.5}\log(1/\varepsilon))$——这就是第 3 周表格中反复出现的``通用 LP 内点法 $O(n^{3.5})$''的来源；
+  \item \textbf{实际表现}：迭代次数对规模极不敏感，通常 20--60 次。
+\end{itemize}
+\end{complexitybox}
+
+%----------------------------------------
+\subsection{对比与展望：从单纯形、内点到一阶法}
+%----------------------------------------
+
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{p{2.3cm}|p{5.6cm}|p{5.6cm}}
+\toprule
+& \textbf{单纯形法} & \textbf{内点法} \\
+\midrule
+路径 & 沿多面体的棱，顶点到顶点 & 沿中心路径，穿过内部 \\
+每步操作 & 一次转轴：秩一更新 LU，$O(m^2)$--$O(mn)$ & 一次 Newton：Cholesky 分解 $ADA^T$，$O(m^2n)$ 稠密 \\
+迭代次数 & 最坏 $2^n$（Klee--Minty），实际 $\approx 2m$--$3m$ & 理论 $O(\sqrt n\log\frac1\varepsilon)$，实际 20--60 \\
+理论复杂度 & 未知是否多项式 & 多项式 $O(n^{3.5}L)$ \\
+热启动 & 极好：从旧基出发几步即可 & 差：需重新中心化 \\
+对偶信息 & 免费：单纯形乘子 $y=B^{-T}c_B$ & 免费：迭代本身就是原始对偶的 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+此外，近年还出现了只用矩阵--向量乘法的一阶原始对偶 LP 求解器（如 PDLP 及其 GPU 版本），用精度换并行度——这与本课程后半段``优化器在精度、曲率信息与并行度之间权衡''的主题一脉相承。
+
+\begin{keypoint}[本节小结]
+\begin{enumerate}
+  \item LP 的最优解可以在顶点取到，顶点 $=$ 基本可行解，LP 是一个\textbf{有限但指数大}的搜索问题。
+  \item 单纯形法用``既约成本 $<0$ 就进基、比值检验决定出基''在顶点间爬山；它始终保持原始可行与互补松弛，争取对偶可行。最坏指数（Klee--Minty），实践极快。
+  \item 内点法用对数障碍把不等式软化，最优性条件变成\textbf{扰动的 KKT 条件} $x_is_i=\mu$；沿中心路径做 Newton 步，对偶间隙 $=n\mu$ 按比例下降，$O(\sqrt n\log(1/\varepsilon))$ 次迭代。
+  \item 两者都离不开\textbf{对偶}：单纯形乘子就是影子价格，内点法的停机准则就是对偶间隙。下一节将系统地讲 Lagrange 对偶与 KKT 条件。
+\end{enumerate}
+\end{keypoint}
+
+

@@ -8,6 +8,7 @@
 
 | 讲次 | 主题 | PDF |
 |---|---|---|
+| 0 | 第一课：优化的难与易（课程总述、复杂性、凸性与对偶） | [精简版](2027/nonlinear%20optimization/lecture00_first_class/first_class_short.pdf) · [完整版](2027/nonlinear%20optimization/lecture00_first_class/first_class_full.pdf) |
 | 1 | 凸优化与下降方法 | [第一讲](2027/nonlinear%20optimization/lecture01_convex.pdf) |
 | 2 | 对偶、KKT 与约束优化 | [第二讲](2027/nonlinear%20optimization/lecture02_kkt.pdf) |
 | 3 | 随机优化、动量与非凸收敛 | [第三讲](2027/nonlinear%20optimization/lecture03_stochastic.pdf) |

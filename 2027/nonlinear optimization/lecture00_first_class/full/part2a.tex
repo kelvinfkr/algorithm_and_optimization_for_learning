@@ -1,0 +1,1752 @@
+\providecommand{\R}{\mathbb R}
+\providecommand{\norm}[1]{\left\lVert#1\right\rVert}
+\providecommand{\inner}[2]{\left\langle#1,#2\right\rangle}
+\providecommand{\diag}{\operatorname{diag}}
+\providecommand{\rank}{\operatorname{rank}}
+\providecommand{\argmin}{\operatorname*{arg\,min}}
+\ifdefined\exercise\else\newtheorem{exercise}[theorem]{习题}\fi
+%========================================
+\section{凸优化基础：为什么凸是“简单”的}
+%========================================
+
+\subsection{承上启下：从 NP-hard 到“好结构”}
+
+\begin{blackboard}[上一部分的结论：问题的难度层级]
+
+\begin{center}
+\begin{tikzpicture}[scale=0.9]
+    \draw[->, thick] (0, 0) -- (12.5, 0);
+    \node[below] at (12.5, 0) {难度};
+    \fill[green!30] (0, 0.3) rectangle (4, 0.8);
+    \node at (2, 0.55) {\small P（高效）};
+    \fill[yellow!30] (4, 0.3) rectangle (7, 0.8);
+    \node at (5.5, 0.55) {\small NP};
+    \fill[orange!30] (7, 0.3) rectangle (9.5, 0.8);
+    \node at (8.25, 0.55) {\small NP-Hard};
+    \fill[red!30] (9.5, 0.3) rectangle (12.5, 0.8);
+    \node at (11, 0.55) {\small 不可判定};
+    \node[below, font=\small] at (2, -0.3) {排序、最短路、\textbf{凸优化}};
+    \node[below, font=\small] at (5.5, -0.3) {SAT、TSP 判定};
+    \node[below, font=\small] at (8.25, -0.3) {一般非凸优化};
+    \node[below, font=\small] at (11, -0.3) {停机、哥德巴赫};
+\end{tikzpicture}
+\end{center}
+
+\textbf{上限}：有些问题根本不可计算（哥德巴赫 $\to$ 停机问题）。\\
+\textbf{下限}：最平凡的方法——暴力枚举 / 网格搜索——永远可用，但代价是指数级。\\
+\textbf{科研}：在两者之间，\textbf{发现特定结构，发展针对该结构的方法}。
+
+\textbf{本节主题}：凸性是优化中最重要、最“值钱”的结构。
+
+\end{blackboard}
+
+\begin{blackboard}[一般非凸优化有多难？三个例子]
+
+\textbf{例 1：0-1 约束把一切组合问题塞进连续优化。}
+约束 $x_i(1-x_i) = 0$ 等价于 $x_i \in \{0,1\}$。因此任何 0-1 整数规划（包括 3-SAT、背包、Max-Cut）都可以写成
+\[
+\min_x f(x) \quad \text{s.t.} \quad x_i^2 - x_i = 0,\ i=1,\dots,n
+\]
+这是一个“看起来很光滑”的非线性规划——但它是 NP-hard 的。\textbf{光滑不等于简单。}
+
+\textbf{例 2：非凸二次规划。}
+\[
+\min_{x \in [0,1]^n} \; x^T Q x + c^T x, \qquad Q \text{ 不定}
+\]
+即使目标只是二次的，也是 NP-hard（Sahni 1974；Max-Cut 可以直接归约成这个形式：$\max_{x\in\{-1,1\}^n} \tfrac14\sum_{ij} w_{ij}(1-x_ix_j)$，而盒子上不定二次函数的最优总在顶点取到）。
+
+\textbf{例 3：连“验证局部最小”都难。}
+Murty \& Kabadi (1987)：判断一个给定点是否是非凸二次规划的局部极小点，是 NP-hard 的；判断一个矩阵是否\textbf{余正}（copositive）是 co-NP-complete 的。
+
+\end{blackboard}
+
+\begin{insight}[凸性为什么重要？]
+
+\textbf{优化的终极梦想}：给我一个函数，我想找它的最小值。\\
+\textbf{噩梦}：函数有很多局部最小值，找到的可能不是全局最优，而且你\textbf{无法验证}它是不是全局最优。
+
+\begin{center}
+\begin{tikzpicture}[scale=0.8]
+    \begin{scope}
+        \draw[->] (0, 0) -- (5, 0) node[right] {$x$};
+        \draw[->] (0, 0) -- (0, 3) node[above] {$f(x)$};
+        \draw[thick, blue, domain=0.3:4.7, samples=100] plot (\x, {0.5*(\x-1)*(\x-2.5)*(\x-4) + 1.5});
+        \fill[red] (1.5, {0.5*(0.5)*(-1)*(-2.5)+1.5}) circle (2pt);
+        \fill[green!50!black] (3.6, {0.5*(2.6)*(1.1)*(-0.4)+1.5}) circle (2pt);
+        \node[below] at (2.5, -0.3) {非凸：多个驻点，谁是全局？};
+    \end{scope}
+    \begin{scope}[xshift=7cm]
+        \draw[->] (0, 0) -- (5, 0) node[right] {$x$};
+        \draw[->] (0, 0) -- (0, 3) node[above] {$f(x)$};
+        \draw[thick, blue, domain=0.3:4.7, samples=100] plot (\x, {0.3*(\x-2.5)*(\x-2.5) + 0.5});
+        \fill[green!50!black] (2.5, 0.5) circle (2pt);
+        \node[below] at (2.5, -0.3) {凸：驻点即全局最优};
+    \end{scope}
+\end{tikzpicture}
+\end{center}
+
+本节我们要回答的核心问题是：\textbf{“凸优化是简单的”到底是在什么意义下成立的？}
+我们会给出四个层次的答案：
+\begin{enumerate}
+    \item \textbf{局部即全局}：任何下降方法不会被“骗”；
+    \item \textbf{最优性可验证}：一阶条件既必要又充分，并且能给出可计算的误差上界（证书）；
+    \item \textbf{分离超平面}：一个点不在凸集中，必然有一张超平面把它“隔开”——这就是可以多项式验证的“否定证书”；
+    \item \textbf{椭球法}：有了分离 oracle，就有多项式时间算法（Khachiyan 1979，Grötschel--Lovász--Schrijver 1981）。
+\end{enumerate}
+
+\end{insight}
+
+%----------------------------------------
+\subsection{凸集}
+%----------------------------------------
+
+\begin{blackboard}[凸集：几何定义]
+
+\begin{definition}[凸集]
+集合 $C \subseteq \mathbb{R}^n$ 是\textbf{凸集}，当且仅当对任意 $x, y \in C$ 和任意 $\theta \in [0, 1]$，有 $\theta x + (1-\theta) y \in C$。
+\end{definition}
+
+\textbf{直觉}：集合内任意两点的连线段都完全在集合内。
+
+\begin{center}
+\begin{tikzpicture}[scale=0.9]
+    \begin{scope}
+        \fill[blue!20] (0, 0) ellipse (1.5 and 1);
+        \draw[blue, thick] (0, 0) ellipse (1.5 and 1);
+        \fill[red] (-1, 0.3) circle (2pt) node[above] {$x$};
+        \fill[red] (1, -0.2) circle (2pt) node[above] {$y$};
+        \draw[red, thick] (-1, 0.3) -- (1, -0.2);
+        \node[below] at (0, -1.3) {凸集 \checkmark};
+    \end{scope}
+    \begin{scope}[xshift=5cm]
+        \fill[blue!20] plot[smooth cycle] coordinates {(-1.5, 0) (-0.5, 1) (0.3, 0.0) (1.5, 0.9) (1.5, -0.5) (0, -1) (-1, -0.5)};
+        \draw[blue, thick] plot[smooth cycle] coordinates {(-1.5, 0) (-0.5, 1) (0.3, 0.0) (1.5, 0.9) (1.5, -0.5) (0, -1) (-1, -0.5)};
+        \fill[red] (-0.6, 0.6) circle (2pt) node[above] {$x$};
+        \fill[red] (1.2, 0.6) circle (2pt) node[above] {$y$};
+        \draw[red, thick, dashed] (-0.6, 0.6) -- (1.2, 0.6);
+        \node[below] at (0, -1.3) {非凸集 $\times$};
+    \end{scope}
+    \begin{scope}[xshift=10cm]
+        \draw[blue, thick, fill=blue!20] (-1, -1) -- (1.5, -1) -- (0.5, 1) -- (-1.2, 0.5) -- cycle;
+        \node[below] at (0, -1.3) {多面体（凸）};
+    \end{scope}
+\end{tikzpicture}
+\end{center}
+
+\end{blackboard}
+
+\begin{blackboard}[常见的凸集]
+
+\begin{enumerate}
+    \item \textbf{超平面} $\{x : a^T x = b\}$，\textbf{半空间} $\{x : a^T x \leq b\}$；
+    \item \textbf{多面体}（有限个半空间之交）$\{x : Ax \leq b,\ Cx = d\}$——LP 的可行域；
+    \item \textbf{范数球} $\{x : \|x - x_0\| \leq r\}$（任意范数）；
+    \item \textbf{椭球} $\{x : (x - x_0)^T P^{-1} (x - x_0) \leq 1\}$，$P \succ 0$——椭球法的主角；
+    \item \textbf{二阶锥} $\{(x,t) : \|x\|_2 \leq t\}$——SOCP；
+    \item \textbf{半正定锥} $\mathbb{S}^n_+ = \{X = X^T : X \succeq 0\}$——SDP；
+    \item \textbf{概率单纯形} $\Delta_n = \{p \geq 0 : \mathbf{1}^T p = 1\}$——策略、注意力权重、混合系数。
+\end{enumerate}
+
+\textbf{验证示例}（PSD 锥是凸的）：若 $X, Y \succeq 0$，则对任意 $v$：
+$v^T(\theta X + (1-\theta)Y)v = \theta v^TXv + (1-\theta)v^TYv \geq 0$。$\square$
+
+\end{blackboard}
+
+\begin{blackboard}[保持凸性的运算（“搭积木”）]
+
+\begin{itemize}
+    \item \textbf{交集}：任意多个凸集之交仍凸。所以 $\mathbb{S}^n_+ = \bigcap_{v} \{X : v^TXv \geq 0\}$ 是无穷多个半空间之交，自然是凸的。
+    \item \textbf{仿射像与原像}：$C$ 凸 $\Rightarrow$ $\{Ax+b : x\in C\}$ 与 $\{x : Ax+b\in C\}$ 凸。
+    \item \textbf{透视与线性分式映射}：$P(x,t)=x/t$ 保持凸性。
+\end{itemize}
+
+\textbf{实践原则}：几乎没人直接用定义证明凸性；我们用“已知凸集 + 保凸运算”来组装。这正是 CVXPY 等建模工具背后的“规范凸规划”（Disciplined Convex Programming）思想。
+
+\end{blackboard}
+
+%----------------------------------------
+\subsection{凸函数}
+%----------------------------------------
+
+\begin{blackboard}[凸函数：几何定义]
+
+\begin{definition}[凸函数]
+$f: \mathbb{R}^n \to \mathbb{R}$ 是\textbf{凸函数}，若 $\mathrm{dom} f$ 凸，且对任意 $x, y$ 和 $\theta \in [0, 1]$：
+\[
+f(\theta x + (1-\theta) y) \leq \theta f(x) + (1-\theta) f(y).
+\]
+\end{definition}
+
+\begin{center}
+\begin{tikzpicture}[scale=1.0]
+    \draw[->] (-0.3, 0) -- (5.5, 0) node[right] {$x$};
+    \draw[->] (0, -0.3) -- (0, 3.6) node[above] {$f$};
+    \draw[thick, blue, domain=0.3:5, samples=80] plot (\x, {0.25*(\x-2.5)*(\x-2.5)+0.5});
+    \coordinate (A) at (0.8, {0.25*(0.8-2.5)*(0.8-2.5)+0.5});
+    \coordinate (B) at (4.6, {0.25*(4.6-2.5)*(4.6-2.5)+0.5});
+    \fill[red] (A) circle (2pt) node[left] {$(x, f(x))$};
+    \fill[red] (B) circle (2pt) node[right] {$(y, f(y))$};
+    \draw[red, thick] (A) -- (B);
+    \node[red, font=\small] at (2.7, 2.3) {弦在图像上方};
+\end{tikzpicture}
+\end{center}
+
+\textbf{等价刻画}：$f$ 凸 $\iff$ 上境图 $\mathrm{epi} f = \{(x,t) : f(x) \leq t\}$ 是凸集。\\
+这把“凸函数”与“凸集”统一起来：\textbf{优化 $\min f$ 就是在凸集 $\mathrm{epi} f$ 里找最低点。}
+
+\textbf{推论}：凸函数的下水平集 $\{x : f(x) \leq \alpha\}$ 是凸集（反之不成立：拟凸函数）。
+
+\end{blackboard}
+
+\begin{blackboard}[Jensen 不等式]
+
+$f$ 凸，$X$ 是随机变量，则 $f(\mathbb{E}[X]) \leq \mathbb{E}[f(X)]$。
+
+\textbf{机器学习中的出现}：
+\begin{itemize}
+    \item EM 算法与变分推断的 ELBO：$\log \mathbb{E}_q[p/q] \geq \mathbb{E}_q[\log (p/q)]$；
+    \item 平均模型优于平均损失：对凸损失，$\ell(\bar w) \leq \frac1T\sum_t \ell(w_t)$——这正是 SGD 分析中“输出平均迭代”的原因（第三讲会用到）。
+\end{itemize}
+
+\end{blackboard}
+
+\begin{blackboard}[常见的凸函数（工具箱）]
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{l|l|l}
+\toprule
+函数 & 定义域 & 机器学习中的角色 \\
+\midrule
+仿射 $a^Tx + b$ & $\mathbb{R}^n$ & 线性模型（既凸又凹） \\
+任意范数 $\|x\|$ & $\mathbb{R}^n$ & 正则化（$\ell_1$ 稀疏，$\ell_2$ 权重衰减） \\
+二次 $\frac12 x^TPx$，$P\succeq 0$ & $\mathbb{R}^n$ & 最小二乘、岭回归 \\
+$\log\sum_i e^{x_i}$ & $\mathbb{R}^n$ & softmax 交叉熵的核心 \\
+$\log(1+e^{-y\,w^Tx})$ & $\mathbb{R}^n$ & logistic 回归损失 \\
+$\max(0, 1-y\,w^Tx)$ & $\mathbb{R}^n$ & SVM hinge 损失 \\
+$-\log\det X$ & $\mathbb{S}^n_{++}$ & 内点法障碍函数、协方差估计 \\
+$\lambda_{\max}(X)$ & $\mathbb{S}^n$ & SDP、谱范数约束（Muon 相关） \\
+$\sum_i x_i \log x_i$ & $\mathbb{R}^n_+$ & 负熵，镜像下降、KL 正则 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{保凸运算}：非负加权和、与仿射映射复合 $f(Ax+b)$、逐点最大值 $\max_i f_i$、上确界 $\sup_{y} f(x,y)$（对每个 $y$ 关于 $x$ 凸）、部分最小化 $\inf_{y\in C} f(x,y)$（$f$ 联合凸、$C$ 凸）。
+
+\textbf{例}：$\lambda_{\max}(X) = \sup_{\|v\|=1} v^TXv$ 是一族线性函数的上确界，所以凸。
+\textbf{例}：对偶函数 $g(\lambda,\nu) = \inf_x L(x,\lambda,\nu)$ 是一族仿射函数的下确界，所以\textbf{永远凹}——这是第三部分对偶理论的出发点。
+
+\end{blackboard}
+
+%----------------------------------------
+\subsection{凸性判定：一阶与二阶条件}
+%----------------------------------------
+
+\begin{blackboard}[一阶条件：切线在下方]
+
+\begin{theorem}[一阶条件]
+设 $f$ 可微，$\mathrm{dom}f$ 凸。则 $f$ 凸当且仅当对所有 $x, y$：
+\[
+f(y) \geq f(x) + \nabla f(x)^T (y - x).
+\]
+\end{theorem}
+
+\begin{center}
+\begin{tikzpicture}[scale=1.0]
+    \draw[->] (-0.3, 0) -- (5.5, 0) node[right] {$y$};
+    \draw[->] (0, -0.3) -- (0, 3.4);
+    \draw[thick, blue, domain=0.3:5, samples=80] plot (\x, {0.25*(\x-2.5)*(\x-2.5)+0.5});
+    \fill[red] (1.2, {0.25*1.69+0.5}) circle (2pt) node[above left] {$x$};
+    \draw[red, thick, domain=0:3.6] plot (\x, {0.25*1.69+0.5 + 0.5*(1.2-2.5)*(\x-1.2)});
+    \node[red, font=\small, align=left] at (4.0, 0.25) {切线 $f(x)+\nabla f(x)^T(y-x)$\\ 是全局下界};
+\end{tikzpicture}
+\end{center}
+
+\textbf{这是整门课最重要的一个不等式。}它说：\textbf{在一个点上的局部信息（梯度），给出了函数在全空间上的下界}。
+\begin{itemize}
+    \item 若 $\nabla f(x) = 0$，则 $f(y)\geq f(x)$ 对所有 $y$ 成立 $\Rightarrow$ $x$ 是全局最优。
+    \item 梯度下降的收敛性证明、对偶理论、在线学习的 regret 分析，全部从这一行出发。
+\end{itemize}
+
+\end{blackboard}
+
+\begin{blackboard}[一阶条件的证明 $\bigstar$]
+
+\textbf{($\Rightarrow$)} 由凸性，对 $t\in(0,1]$：$f(x + t(y-x)) \leq (1-t) f(x) + t f(y)$，整理得
+\[
+f(y) \geq f(x) + \frac{f(x+t(y-x)) - f(x)}{t} \xrightarrow{t\to 0^+} f(x) + \nabla f(x)^T(y-x).
+\]
+\textbf{($\Leftarrow$)} 令 $z = \theta x + (1-\theta) y$，分别在 $z$ 处对 $x$ 和 $y$ 用一阶条件：
+\[
+f(x) \geq f(z) + \nabla f(z)^T(x-z),\qquad f(y) \geq f(z) + \nabla f(z)^T(y-z).
+\]
+前式乘 $\theta$，后式乘 $1-\theta$ 相加，因 $\theta(x-z) + (1-\theta)(y-z) = 0$，得 $\theta f(x) + (1-\theta) f(y) \geq f(z)$。$\square$
+
+\end{blackboard}
+
+\begin{blackboard}[二阶条件：Hessian 半正定]
+
+\begin{theorem}[二阶条件]
+设 $f$ 二阶可微，$\mathrm{dom} f$ 开凸集。则 $f$ 凸 $\iff$ $\nabla^2 f(x) \succeq 0$ 对所有 $x$ 成立。
+\end{theorem}
+
+\textbf{证明思路} $\bigstar$：把多元问题限制到直线上。$f$ 凸 $\iff$ 对任意 $x, v$，$\phi(t) = f(x+tv)$ 是一元凸函数 $\iff$ $\phi''(t) = v^T\nabla^2 f(x+tv)v \geq 0$。$\square$
+
+\textbf{“限制到直线”是判定凸性的万能技巧}：多元的困难问题被化成了一元问题。
+
+\end{blackboard}
+
+\begin{blackboard}[例子：用二阶条件验证机器学习损失的凸性]
+
+\textbf{(a) 二次函数} $f(x) = \frac12 x^TPx + q^Tx$：$\nabla^2 f = P$，凸 $\iff$ $P \succeq 0$。
+
+\textbf{(b) Logistic 回归} $f(w) = \sum_{i=1}^N \log\left(1 + e^{-y_i w^Tx_i}\right)$。记 $\sigma(z) = 1/(1+e^{-z})$，$s_i = \sigma(y_iw^Tx_i)$，则
+\[
+\nabla f(w) = -\sum_i (1-s_i)\, y_i x_i, \qquad
+\nabla^2 f(w) = \sum_i s_i(1-s_i)\, x_i x_i^T = X^T D X \succeq 0,
+\]
+其中 $D = \mathrm{diag}(s_i(1-s_i))$，$0 < s_i(1-s_i)\leq \tfrac14$。所以 logistic 回归是凸的，且 $L \leq \frac14\lambda_{\max}(X^TX)$。
+
+\textbf{(c) Log-sum-exp} $f(x) = \log\sum_i e^{x_i}$。令 $p = \mathrm{softmax}(x)$：
+\[
+\nabla f = p, \qquad \nabla^2 f = \mathrm{diag}(p) - pp^T.
+\]
+对任意 $v$：$v^T\nabla^2 f v = \sum_i p_i v_i^2 - (\sum_i p_i v_i)^2 = \mathrm{Var}_{p}(v) \geq 0$。\\
+\textbf{漂亮的解释}：softmax 交叉熵的 Hessian 就是“在 softmax 分布下的协方差矩阵”。
+
+\textbf{(d) 反例：两层网络} $f(a,b) = (ab - 1)^2$（标量“深度线性网络”）。在原点 $\nabla^2 f(0,0) = \begin{pmatrix} 0 & -2 \\ -2 & 0\end{pmatrix}$，特征值 $\pm 2$，\textbf{不定}。原点是鞍点；全局极小构成双曲线 $ab=1$（非凸集）。\textbf{一旦参数相乘，凸性就没了}——这正是神经网络优化的起点。
+
+\end{blackboard}
+
+%----------------------------------------
+\subsection{光滑性、强凸性与条件数}
+%----------------------------------------
+
+\begin{blackboard}[上曲率界与下曲率界]
+
+\begin{definition}[$L$-光滑]
+$\|\nabla f(x) - \nabla f(y)\| \leq L\|x-y\|$。对二阶可微函数等价于 $\nabla^2 f \preceq LI$，也等价于\textbf{二次上界}（下降引理）：
+\[
+f(y) \leq f(x) + \nabla f(x)^T(y-x) + \frac{L}{2}\|y-x\|^2.
+\]
+\end{definition}
+
+\begin{definition}[$\mu$-强凸]
+$f(y) \geq f(x) + \nabla f(x)^T(y-x) + \dfrac{\mu}{2}\|y-x\|^2$，$\mu>0$。对二阶可微函数等价于 $\nabla^2 f \succeq \mu I$。
+\end{definition}
+
+\begin{center}
+\begin{tikzpicture}[scale=1.0]
+    \draw[->] (-0.3, 0) -- (6, 0) node[right] {$y$};
+    \draw[->] (0, -0.3) -- (0, 3.8);
+    \def\xo{2.0}
+    \draw[thick, blue, domain=0.4:5.6, samples=80] plot (\x, {0.35*(\x-3)*(\x-3)+0.4});
+    \draw[myred, thick, dashed, domain=0.8:3.4, samples=60] plot (\x, {0.35+0.4 -0.7*(\x-\xo) + 0.9*(\x-\xo)*(\x-\xo)});
+    \draw[mygreen, thick, dashed, domain=0.2:5.8, samples=60] plot (\x, {0.35+0.4 -0.7*(\x-\xo) + 0.12*(\x-\xo)*(\x-\xo)});
+    \fill[black] (\xo, 0.75) circle (2pt) node[below left] {$x$};
+    \node[myred, font=\small] at (1.2, 3.3) {$L$ 上界};
+    \node[mygreen, font=\small] at (5.3, 0.4) {$\mu$ 下界};
+    \node[blue, font=\small] at (5.3, 2.4) {$f$};
+\end{tikzpicture}
+\end{center}
+
+$f$ 被夹在两个二次函数之间。\textbf{条件数} $\kappa = L/\mu$ 刻画“碗”有多扁：
+\begin{itemize}
+    \item $\kappa = 1$：完美的圆碗，梯度直指最优点，一步到达；
+    \item $\kappa \gg 1$：细长峡谷，梯度方向几乎垂直于通向最优点的方向，来回震荡。
+\end{itemize}
+
+\end{blackboard}
+
+\begin{insight}[两个界各自控制什么]
+
+\begin{itemize}
+    \item \textbf{$L$ 控制步长上限}：步子不能超过曲率最大方向能承受的 $2/L$，否则发散。这是后面“学习率稳定性”“Edge of Stability”的起点。
+    \item \textbf{$\mu$ 控制收敛速度}：曲率最小的方向决定了“最慢的那个模式”需要多少步收敛。
+    \item 二者之比 $\kappa$ 是一阶方法的“难度系数”。整门课的一条暗线就是\textbf{预条件}：通过改变几何（Adam 的对角缩放、Shampoo/Muon 的矩阵缩放、$\mu$P 的分层学习率）让有效 $\kappa$ 变小。
+\end{itemize}
+
+\end{insight}
+
+%----------------------------------------
+\subsection{为什么凸是“简单”的（一）：局部即全局}
+%----------------------------------------
+
+\begin{blackboard}[凸优化的核心定理]
+
+\begin{theorem}[局部最优 = 全局最优]
+对凸优化问题 $\min_{x\in C} f(x)$（$f$ 凸，$C$ 凸），任何局部最优解都是全局最优解。若 $f$ 严格凸，全局最优解唯一。最优解集是凸集。
+\end{theorem}
+
+\textbf{证明}：反证。设 $x^*$ 局部最优，但存在 $y \in C$ 使 $f(y) < f(x^*)$。对任意 $\theta \in (0, 1)$，$z_\theta = \theta y + (1-\theta) x^* \in C$，且
+\[
+f(z_\theta) \leq \theta f(y) + (1-\theta) f(x^*) < f(x^*).
+\]
+令 $\theta \to 0$，$z_\theta \to x^*$，即在 $x^*$ 任意小邻域内都有更好的点，矛盾。$\square$
+
+\end{blackboard}
+
+\begin{insight}[这个定理对算法意味着什么]
+
+\textbf{非凸优化的噩梦}：梯度下降可能陷入局部最优；不知道找到的解有多好；需要多次随机重启（重启就是在“下限”——暴力搜索——上打转）。
+
+\textbf{凸优化的美梦}：任何“只往下走”的方法都不会被骗；一次运行就够；而且可以给出收敛速率。
+
+\textbf{所以：证明问题是凸的，是优化研究的第一步。}找不到凸性时，研究者会\textbf{制造}凸性：凸松弛（Max-Cut 的 SDP 松弛）、对偶（对偶永远凸）、变量替换（几何规划取对数）、或者在过参数化网络中证明“损失面上没有坏的局部极小”。
+
+\end{insight}
+
+%----------------------------------------
+\subsection{为什么凸是“简单”的（二）：最优性可以验证}
+%----------------------------------------
+
+\begin{blackboard}[一阶最优性条件：必要且充分]
+
+\textbf{无约束}：$f$ 凸可微，则 $x^*$ 最优 $\iff \nabla f(x^*) = 0$。
+
+\textbf{有约束}：$f$ 凸可微，$C$ 凸闭，则 $x^*$ 最优 $\iff$
+\[
+\nabla f(x^*)^T (y - x^*) \geq 0, \qquad \forall y \in C. \qquad \text{（变分不等式）}
+\]
+几何意义：负梯度 $-\nabla f(x^*)$ 落在 $C$ 在 $x^*$ 处的\textbf{法锥}里——任何可行方向都不是下降方向。
+
+\begin{center}
+\begin{tikzpicture}[scale=1.0]
+    \fill[green!15] (0,0) -- (3,0) -- (3,2.2) -- (0, 2.2) -- cycle;
+    \draw[green!50!black, thick] (3,2.2) -- (0,2.2) -- (0,0) -- (3,0);
+    \node[green!50!black] at (1.6,1.1) {$C$};
+    \fill[red] (0,2.2) circle (2pt) node[above left] {$x^*$};
+    \draw[->, thick, myred] (0,2.2) -- (-0.9,3.0) node[left] {$-\nabla f(x^*)$};
+    \fill[orange!20, opacity=0.6] (0,2.2) -- (-1.4,2.2) -- (-1.4,3.6) -- (0,3.6) -- cycle;
+    \node[orange!70!black, font=\small] at (-1.0, 3.75) {法锥 $N_C(x^*)$};
+    \foreach \r in {0.6,1.1,1.6} { \draw[blue!40] (-1.2,3.3) circle (\r); }
+\end{tikzpicture}
+\end{center}
+
+\end{blackboard}
+
+\begin{blackboard}[可计算的“最优性证书”]
+
+凸性让我们在\textbf{不知道 $x^*$} 的情况下，估计当前点离最优有多远：
+
+\textbf{(1) 梯度范数证书}（$\mu$-强凸）：对 $y$ 最小化强凸下界，得
+\[
+f(x) - f^* \leq \frac{1}{2\mu}\|\nabla f(x)\|^2, \qquad \|x - x^*\| \leq \frac{1}{\mu}\|\nabla f(x)\|.
+\]
+\textbf{(2) 有界域证书}（仅凸）：若 $\|x - x^*\|\leq R$，则由一阶条件
+\[
+f(x) - f^* \leq \nabla f(x)^T(x - x^*) \leq R\,\|\nabla f(x)\|.
+\]
+\textbf{(3) 对偶间隙证书}（第三部分）：任何对偶可行点 $(\lambda,\nu)$ 给出 $g(\lambda,\nu) \leq p^*$，于是 $f(x) - p^* \leq f(x) - g(\lambda,\nu)$。\textbf{内点法与 CVXPY 的停止准则就是这个。}
+
+\textbf{对比非凸}：$\nabla f(x) = 0$ 可能是鞍点、局部极大、坏的局部极小；而“它是不是全局最优”在一般情形下是 co-NP-hard 的问题。\\
+\textbf{凸的“简单”首先是“可验证”}——这和 NP 的定义（解可以被多项式验证）有着深刻的类比。
+
+\end{blackboard}
+
+%----------------------------------------
+\subsection{为什么凸是“简单”的（三）：分离超平面}
+%----------------------------------------
+
+\begin{blackboard}[分离超平面定理]
+
+\begin{theorem}[点与闭凸集的分离]
+设 $C \subseteq \mathbb{R}^n$ 非空闭凸，$z \notin C$。则存在 $a \neq 0$ 和 $b$ 使得
+\[
+a^T z > b \geq a^T x, \qquad \forall x \in C.
+\]
+\end{theorem}
+
+\textbf{构造性证明}：令 $\pi = \Pi_C(z) = \arg\min_{x\in C}\|x - z\|$（闭凸集上投影存在唯一）。取 $a = z - \pi$。
+投影的最优性条件（就是上面的变分不等式，目标 $\frac12\|x-z\|^2$ 的梯度为 $x - z$）给出
+\[
+(\pi - z)^T(x - \pi) \geq 0 \;\Longleftrightarrow\; a^T x \leq a^T \pi, \quad \forall x\in C.
+\]
+而 $a^T z - a^T \pi = \|z - \pi\|^2 > 0$。取 $b = a^T\pi$ 即可。$\square$
+
+\begin{center}
+\begin{tikzpicture}[scale=1.0]
+    \fill[blue!20] (0,0) ellipse (1.6 and 1.0);
+    \draw[blue, thick] (0,0) ellipse (1.6 and 1.0);
+    \node[blue] at (-0.4, 0) {$C$};
+    \fill[red] (3.2, 1.6) circle (2pt) node[right] {$z$};
+    \coordinate (P) at (1.13, 0.71);
+    \fill[black] (P) circle (2pt) node[below right] {$\pi = \Pi_C(z)$};
+    \draw[->, thick, myred] (P) -- (3.2, 1.6);
+    \node[myred, font=\small] at (2.6, 1.0) {$a$};
+    \draw[thick, mypurple] ($(P)+(-1.1,2.0)$) -- ($(P)+(1.0,-1.8)$);
+    \node[mypurple, font=\small] at (3.1, -0.9) {分离超平面 $a^Tx = b$};
+\end{tikzpicture}
+\end{center}
+
+\end{blackboard}
+
+\begin{blackboard}[分离 = 可以多项式验证的“否定证书”]
+
+把分离定理读成“证书”语言：
+\begin{itemize}
+    \item \textbf{“$z \in C$”的证书}：直接检查约束（多项式时间）。
+    \item \textbf{“$z \notin C$”的证书}：给出超平面 $(a, b)$，任何人都可以检查 $a^Tz > b$ 以及 $C$ 在半空间 $\{a^Tx\leq b\}$ 中。
+\end{itemize}
+
+\textbf{分离 oracle}：输入 $z$，要么回答 “$z\in C$”，要么返回一个分离超平面。
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{l|l}
+\toprule
+凸集 & 分离 oracle 怎么算 \\
+\midrule
+多面体 $\{Ax \leq b\}$ & 找一条被违反的约束 $a_i^Tz > b_i$，返回 $(a_i, b_i)$ \\
+下水平集 $\{f(x)\leq \alpha\}$ & 若 $f(z)>\alpha$，返回 $\nabla f(z)$（由一阶条件） \\
+PSD 锥 & 若 $z = Z \not\succeq 0$，取 $Zv = \lambda v,\ \lambda<0$，返回 $vv^T$ \\
+二阶锥 & 检查 $\|x\|\leq t$，否则返回 $(x/\|x\|, -1)$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{关键观察}：对凸函数 $f$，\textbf{梯度就是分离超平面}：
+$f(y) \geq f(z) + \nabla f(z)^T(y - z)$ 意味着所有比 $z$ 好的点都在半空间 $\{y : \nabla f(z)^T(y - z) < 0\}$ 内。
+\textbf{一次梯度计算，就可以扔掉半个空间！}——这是所有“割平面类”算法的灵魂。
+
+\end{blackboard}
+
+\begin{insight}[非凸为什么没有这样的证书]
+
+对非凸集合，$z \notin C$ 时可能\textbf{不存在}任何把 $z$ 和 $C$ 隔开的超平面（$z$ 在 $C$ 的“凹口”里）。对非凸函数，梯度只是局部信息，$\nabla f(z)^T(y - z) \geq 0$ 的那一半空间里仍可能藏着全局最优——\textbf{不能扔掉任何东西}，只能回到暴力搜索。
+
+\end{insight}
+
+%----------------------------------------
+\subsection{为什么凸是“简单”的（四）：椭球法与多项式时间}
+%----------------------------------------
+
+\begin{blackboard}[从“二分法”到“椭球法”]
+
+\textbf{一维的情形}：$f$ 凸，在 $[a,b]$ 上求最小。看中点导数符号，扔掉一半——二分法，$\log_2(R/\varepsilon)$ 步。
+
+\textbf{高维的困难}：“扔掉半个空间”之后，剩下的形状越来越复杂，无法简单地取“中点”。
+
+\textbf{椭球法的想法}（Shor；Yudin--Nemirovski 1976；Khachiyan 1979）：始终用一个椭球 $E_k$ 包住剩余区域。
+\begin{enumerate}
+    \item 在椭球中心 $c_k$ 调用分离 oracle（或计算梯度/次梯度 $g_k$）；
+    \item 最优点一定在半椭球 $E_k \cap \{x : g_k^T(x - c_k) \leq 0\}$ 内；
+    \item 用\textbf{最小体积椭球} $E_{k+1}$ 包住这个半椭球，重复。
+\end{enumerate}
+
+\begin{center}
+\begin{tikzpicture}[scale=1.0]
+    \draw[blue, thick] (0,0) ellipse (2.2 and 1.4);
+    \fill[blue!15] (0,-1.4) arc (-90:90:2.2 and 1.4) -- cycle;
+    \draw[thick, myred] (0,-1.8) -- (0,1.8);
+    \fill[black] (0,0) circle (1.8pt) node[below left] {$c_k$};
+    \draw[->, thick, myred] (0,0) -- (-1.0,0) node[above] {$g_k$};
+    \draw[mygreen, thick, dashed, rotate around={0:(0.73,0)}] (0.73,0) ellipse (1.65 and 1.55);
+    \fill[mygreen] (0.73,0) circle (1.8pt) node[below right] {$c_{k+1}$};
+    \node[blue, font=\small] at (-1.5, 1.6) {$E_k$};
+    \node[mygreen, font=\small] at (2.4, 1.5) {$E_{k+1}$};
+    \node[font=\small, align=left] at (5.4, 0) {保留 $g_k^T(x-c_k)\leq 0$ 的一半\\（蓝色），再用新椭球包住};
+\end{tikzpicture}
+\end{center}
+
+\end{blackboard}
+
+\begin{blackboard}[椭球法的更新公式与体积收缩]
+
+记 $E_k = \{x : (x - c_k)^T P_k^{-1}(x - c_k) \leq 1\}$，$\tilde g = g_k / \sqrt{g_k^TP_kg_k}$。则（$n\geq 2$）
+\[
+c_{k+1} = c_k - \frac{1}{n+1} P_k\tilde g, \qquad
+P_{k+1} = \frac{n^2}{n^2-1}\left(P_k - \frac{2}{n+1} P_k\tilde g\tilde g^TP_k\right).
+\]
+
+\begin{theorem}[体积收缩]
+\[
+\frac{\mathrm{vol}(E_{k+1})}{\mathrm{vol}(E_k)} = \left(\frac{n}{n+1}\right)\left(\frac{n^2}{n^2-1}\right)^{\frac{n-1}{2}} \leq e^{-\frac{1}{2(n+1)}}.
+\]
+\end{theorem}
+
+\textbf{复杂度}：若初始椭球半径 $R$，要把体积缩到半径 $r$ 的球以内，需要
+\[
+k = O\!\left(n^2 \log\frac{R}{r}\right) \text{ 次迭代}, \qquad \text{每次 } O(n^2) \text{ 算术运算} + \text{一次 oracle 调用}.
+\]
+对凸函数最小化，可证 $\min_{i\leq k} f(c_i) - f^* \leq \varepsilon$ 只需 $O(n^2\log(RG/\varepsilon))$ 步（$G$ 为 Lipschitz 常数）——\textbf{对精度 $\varepsilon$ 的依赖是 $\log(1/\varepsilon)$，对维数是多项式。}
+
+\end{blackboard}
+
+\begin{complexitybox}[凸优化 $\in$ P 的精确含义]
+
+\textbf{Khachiyan (1979)}：用椭球法证明线性规划在多项式时间可解（输入位长为 $L$ 时，$O(n^4 L)$ 级别），轰动一时——此前 LP 是否在 P 中是公开问题。
+
+\textbf{Grötschel--Lovász--Schrijver (1981)}：\textbf{分离与优化等价}。对一个（适当有界的）凸集，能多项式地分离 $\iff$ 能多项式地（近似）优化线性函数。
+
+\textbf{于是“凸优化简单”的准确表述是}：
+\[
+\boxed{\text{凸} \;+\; \text{多项式时间可计算的分离 oracle} \;\Longrightarrow\; \text{多项式时间可解（到精度 } \varepsilon\text{）}}
+\]
+
+\textbf{注意两个陷阱}：
+\begin{enumerate}
+    \item \textbf{凸不自动等于简单。}余正锥 $\mathcal{COP}_n = \{X : x^TXx \geq 0,\ \forall x\geq 0\}$ 是凸锥，但在其上优化是 NP-hard 的——因为它的分离 oracle 本身是 co-NP-complete。（事实上，Max-Clique 可以精确写成余正规划！）组合难度被“藏进”了可行集里。
+    \item \textbf{多项式不等于快。}椭球法理论多项式，实际很慢：$n^2$ 步、每步 $n^2$，且对数值精度敏感。实际中用的是\textbf{单纯形法}（最坏指数、实际飞快）和\textbf{内点法}（多项式且实用）——见下一节。
+\end{enumerate}
+
+\end{complexitybox}
+
+\begin{insight}[与第一部分的呼应：结构决定复杂度]
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{l|l|l}
+\toprule
+问题 & 结构 & 复杂度 \\
+\midrule
+$\min_{x\in\{0,1\}^n} c^Tx$ s.t.\ $Ax\leq b$（整数规划） & 离散，非凸 & NP-hard \\
+$\min_{x\in[0,1]^n} c^Tx$ s.t.\ $Ax\leq b$（LP 松弛） & 凸 & P（椭球/内点） \\
+$\min_{x\in[0,1]^n} x^TQx$，$Q$ 不定 & 非凸二次 & NP-hard \\
+$\min_{x\in[0,1]^n} x^TQx$，$Q\succeq 0$ & 凸二次 & P \\
+$\max_{x\in\{\pm1\}^n} x^TLx$（Max-Cut） & 离散 & NP-hard \\
+$\max_{X\succeq 0,\,X_{ii}=1} \langle L, X\rangle$（SDP 松弛） & 凸 & P，且 0.878 近似 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+同样的目标函数，\textbf{只差一个“凸/非凸”}，复杂度就从 P 跳到 NP-hard。这就是“松弛—对偶—近似”整套算法设计技术的出发点。
+
+\end{insight}
+
+%----------------------------------------
+\subsection{一阶方法的收敛速率：“简单”到底有多快}
+%----------------------------------------
+
+\begin{blackboard}[梯度下降：一步下降不等式]
+
+迭代 $x_{t+1} = x_t - \alpha\nabla f(x_t)$。
+
+\begin{lemma}[充分下降]
+$f$ 为 $L$-光滑，$\alpha = 1/L$，则
+\[
+f(x_{t+1}) \leq f(x_t) - \frac{1}{2L}\|\nabla f(x_t)\|^2.
+\]
+\end{lemma}
+
+\textbf{证明}：将 $y = x_t - \frac1L\nabla f(x_t)$ 代入二次上界：
+$f(x_{t+1}) \leq f(x_t) - \frac1L\|\nabla f\|^2 + \frac{L}{2}\cdot\frac{1}{L^2}\|\nabla f\|^2$。$\square$
+
+\textbf{注意}：这个引理\textbf{不需要凸性}。它对非凸 $L$-光滑函数同样成立，并直接给出 $\min_{t<T}\|\nabla f(x_t)\|^2 \leq 2L(f(x_0) - f^*)/T$——非凸优化中“收敛到驻点”的标准结论（第三讲）。\textbf{凸性的作用，是把“梯度小”翻译成“离最优近”。}
+
+\end{blackboard}
+
+\begin{blackboard}[主定理：凸函数的 $O(1/T)$ 收敛率]
+
+\begin{theorem}
+$f$ 凸且 $L$-光滑，$\alpha = 1/L$，则
+\[
+f(x_T) - f^* \leq \frac{L\,\|x_0 - x^*\|^2}{2T}.
+\]
+\end{theorem}
+
+\textbf{证明}：令 $r_t = \|x_t - x^*\|^2$，$g_t = \nabla f(x_t)$。
+
+\textbf{第一步（展开距离）}：$r_{t+1} = r_t - \frac2L g_t^T(x_t - x^*) + \frac{1}{L^2}\|g_t\|^2$。
+
+\textbf{第二步（凸性）}：$f(x_t) - f^* \leq g_t^T(x_t - x^*)$。
+
+\textbf{第三步（下降引理）}：$\|g_t\|^2 \leq 2L(f(x_t) - f(x_{t+1}))$。
+
+\textbf{第四步（组合）}：由第一、二步，$f(x_t) - f^* \leq \frac{L}{2}(r_t - r_{t+1}) + \frac{1}{2L}\|g_t\|^2$；再用第三步，
+\[
+f(x_{t+1}) - f^* \leq \frac{L}{2}(r_t - r_{t+1}).
+\]
+\textbf{第五步（求和望远镜）}：对 $t = 0,\dots,T-1$ 求和，并利用 $f(x_t)$ 单调不增：
+\[
+T\big(f(x_T) - f^*\big) \leq \sum_{t=1}^{T}(f(x_t) - f^*) \leq \frac{L}{2}(r_0 - r_T) \leq \frac{L}{2} r_0. \qquad \square
+\]
+
+\end{blackboard}
+
+\begin{blackboard}[强凸：线性收敛]
+
+\begin{theorem}
+$f$ 为 $\mu$-强凸且 $L$-光滑，$\alpha = 1/L$，则
+\[
+f(x_T) - f^* \leq \left(1 - \frac{\mu}{L}\right)^T (f(x_0) - f^*) = \left(1 - \frac{1}{\kappa}\right)^T (f(x_0) - f^*).
+\]
+\end{theorem}
+
+\textbf{证明}（两行）：由下降引理 $f(x_{t+1}) - f^* \leq f(x_t) - f^* - \frac{1}{2L}\|g_t\|^2$；由强凸的梯度证书 $\|g_t\|^2 \geq 2\mu(f(x_t) - f^*)$（这就是 Polyak--Łojasiewicz 不等式）。合并即得 $f(x_{t+1}) - f^* \leq (1 - \mu/L)(f(x_t) - f^*)$。$\square$
+
+\textbf{迭代复杂度}：达到精度 $\varepsilon$ 需要 $T = O\!\left(\kappa\log\frac{1}{\varepsilon}\right)$ 步。
+
+\textbf{一个伏笔}：证明只用了 PL 不等式 $\frac12\|\nabla f\|^2 \geq \mu(f - f^*)$，\textbf{并没有用到凸性}。过参数化神经网络在初始化附近往往满足 PL 条件（NTK 区域）——这就是“非凸但好优化”的一种理论解释。
+
+\end{blackboard}
+
+\begin{blackboard}[二次函数的精确谱分析：$\kappa$ 是怎么出现的]
+
+取 $f(x) = \frac12 x^T H x$，$H = Q\Lambda Q^T$，特征值 $\mu = \lambda_1 \leq \dots \leq \lambda_n = L$。梯度下降：
+\[
+x_{t+1} = (I - \alpha H)x_t \quad\Longrightarrow\quad (Q^Tx_{t+1})_i = (1 - \alpha\lambda_i)(Q^Tx_t)_i.
+\]
+\textbf{每个特征方向独立地以因子 $|1 - \alpha\lambda_i|$ 收缩。}
+\begin{itemize}
+    \item 稳定性：需要 $|1 - \alpha\lambda_i| < 1$ 对所有 $i$，即 $\alpha < 2/L$。\textbf{最陡的方向决定了能用多大步长。}
+    \item 收敛速度：$\rho(\alpha) = \max_i|1 - \alpha\lambda_i| = \max(|1-\alpha\mu|, |1-\alpha L|)$。
+    \item 最优步长 $\alpha^* = \frac{2}{L+\mu}$，此时 $\rho^* = \dfrac{\kappa - 1}{\kappa + 1}$。
+\end{itemize}
+
+\begin{center}
+\begin{tikzpicture}[scale=1.0]
+    \draw[->] (0,0) -- (6.2,0) node[right] {$\alpha$};
+    \draw[->] (0,0) -- (0,2.4) node[above] {$|1-\alpha\lambda|$};
+    \draw[thick, blue, domain=0:6, samples=50] plot (\x, {abs(1-\x*0.25)});
+    \draw[thick, myred, domain=0:2.0, samples=50] plot (\x, {abs(1-\x*1.0)});
+    \draw[dashed] (0,1) -- (6,1);
+    \node[blue, font=\small] at (5.2, 0.6) {$\lambda=\mu$（平坦方向）};
+    \node[myred, font=\small] at (2.3, 1.25) {$\lambda=L$（陡方向）};
+    \fill (1.6, 0.6) circle (1.8pt);
+    \node[font=\small] at (1.6, 0.35) {$\alpha^*$};
+    \node[font=\small] at (2.0, -0.3) {$2/L$};
+    \draw (2,0.05) -- (2,-0.05);
+\end{tikzpicture}
+\end{center}
+
+\textbf{二者的矛盾}：步长要小到不让陡方向发散，又要大到让平坦方向快速收敛。\textbf{$\kappa$ 越大，矛盾越尖锐。}Nesterov 加速把迭代数降到 $O(\sqrt\kappa\log\frac1\varepsilon)$，而且这对一阶方法是\textbf{最优}的（下界）。
+
+\end{blackboard}
+
+\begin{blackboard}[Newton 法：利用曲率，消除 $\kappa$]
+
+在 $x_t$ 处做二阶 Taylor 展开并最小化局部二次模型：
+\[
+x_{t+1} = x_t - \big[\nabla^2 f(x_t)\big]^{-1}\nabla f(x_t).
+\]
+\begin{itemize}
+    \item 对二次函数：\textbf{一步到达最优}，与 $\kappa$ 无关。
+    \item \textbf{仿射不变性}：对变量做线性变换 $x = Ay$，Newton 迭代轨迹不变；梯度下降则不然。所以 Newton 法“看不见”条件数。
+    \item \textbf{局部二次收敛}：若 $\nabla^2 f$ 是 $M$-Lipschitz 且 $\nabla^2 f(x^*) \succeq \mu I$，则在 $x^*$ 附近 $\|x_{t+1} - x^*\| \leq \frac{M}{2\mu}\|x_t - x^*\|^2$——有效数字每步翻倍，$O(\log\log\frac1\varepsilon)$ 步。
+    \item \textbf{代价}：每步解 $n\times n$ 线性方程组 $O(n^3)$；非凸时 Hessian 可能不定，Newton 方向甚至不是下降方向（会被吸向鞍点）。
+\end{itemize}
+
+\textbf{预条件的视角}：梯度下降 $= $ 用 $I$ 作度量；Newton $= $ 用 $\nabla^2 f$ 作度量；Adam/Shampoo/Muon $= $ 用某种廉价的近似作度量。\textbf{内点法 $=$ Newton 法 $+$ 障碍函数}（下一节）。
+
+\end{blackboard}
+
+\begin{keypoint}[复杂度一览：同样是“凸”，速度差别很大]
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{l|l|l}
+\toprule
+方法 & 假设 & 达到 $\varepsilon$ 精度的迭代数 \\
+\midrule
+次梯度法 & 凸，$G$-Lipschitz & $O(G^2R^2/\varepsilon^2)$ \\
+梯度下降 & 凸，$L$-光滑 & $O(LR^2/\varepsilon)$ \\
+Nesterov 加速 & 凸，$L$-光滑 & $O(\sqrt{LR^2/\varepsilon})$（最优） \\
+梯度下降 & $\mu$-强凸，$L$-光滑 & $O(\kappa\log(1/\varepsilon))$ \\
+Nesterov 加速 & $\mu$-强凸，$L$-光滑 & $O(\sqrt\kappa\log(1/\varepsilon))$（最优） \\
+椭球法 & 凸 + 分离 oracle & $O(n^2\log(1/\varepsilon))$ \\
+Newton / 内点法 & 自协调 & $O(\sqrt{m}\log(1/\varepsilon))$ 次 Newton 步 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{规律}：对维数无关的一阶方法，迭代数取决于条件数与精度；对维数相关的方法（椭球、内点），迭代数是 $\log(1/\varepsilon)$ 但每步昂贵。\textbf{大模型时代 $n \sim 10^{9}\text{--}10^{12}$，只有一阶方法活下来了}——但二阶的思想以“预条件”的形式回归。
+
+\end{keypoint}
+
+%----------------------------------------
+%==== 长版补充（2027 第1讲）====
+\subsection{不知道光滑常数时：回溯线搜索}
+\label{l1:line-search}
+
+实际问题中，全局 $L$ 可能难以估计，也可能比当前区域的曲率大很多。回溯线搜索利用已计算的梯度，试探一个足够下降的步长。设 $d_t$ 满足 $\inner{\nabla f(x_t)}{d_t}<0$，选择 $c\in(0,1)$、$\beta\in(0,1)$ 和初始试探步长 $\alpha_0>0$。从 $\alpha=\alpha_0$ 开始，若
+\begin{equation}
+ f(x_t+\alpha d_t)
+ \leq f(x_t)+c\alpha\inner{\nabla f(x_t)}{d_t}
+ \label{l1:armijo}
+\end{equation}
+不成立，就令 $\alpha\leftarrow\beta\alpha$ 并重试。接受后设置 $x_{t+1}=x_t+\alpha d_t$。式\eqref{l1:armijo}称为 Armijo 充分下降条件；它比较实际下降与一阶模型预测下降的一定比例（Nocedal \& Wright, 2006）。
+
+\begin{proposition}[回溯何时有限终止]
+\label{l1:prop-backtracking}
+若 $\nabla f(x_t)^\top d_t<0$，且试探线段附近梯度为 $L$-Lipschitz，则任意满足
+\[
+ 0<\alpha\leq
+ \frac{-2(1-c)\inner{\nabla f(x_t)}{d_t}}{L\norm{d_t}^2}
+\]
+的步长都满足 Armijo 条件。因此，几何回溯会有限终止。对 $d_t=-\nabla f(x_t)$，充分条件简化为 $\alpha\leq2(1-c)/L$。
+\end{proposition}
+
+\begin{proof}
+下降引理给出
+\[
+ f(x_t+\alpha d_t)
+ \leq f(x_t)+\alpha\inner{g_t}{d_t}
+       +\frac{L\alpha^2}{2}\norm{d_t}^2.
+\]
+要求右侧不超过 $f(x_t)+c\alpha\inner{g_t}{d_t}$，整理即得。
+\end{proof}
+
+线搜索并非免费：一次梯度更新可能需要多次目标评估。对全批量问题，这常是合理成本；对随机 mini-batch，若每次试探都更换数据，比较的就不再是同一个函数，以上结论不能直接使用。算法理论中的一个“迭代步”与实验中的一次前向、一次反向、一次数据遍历必须区分。
+
+停止准则也要说明能证明什么。在强凸情形，$\norm{\nabla f(x)}\leq\varepsilon$ 给出目标差不超过 $\varepsilon^2/(2\mu)$。一般非凸情形，小梯度只是一阶驻点证据。单独使用“连续两步损失变化很小”不可靠：步长过小也会产生这一现象。实际可联合检查梯度、步长、目标变化和预算，并记录它们各自的量纲。
+
+\subsection{Newton 法（续）：阻尼、曲率修正与局部收敛}
+\label{l1:newton}
+
+\subsubsection{二次局部模型与下降方向}
+
+设 $f$ 二阶可微，$g_t=\nabla f(x_t)$、$H_t=\nabla^2f(x_t)$。Newton 法在当前点使用模型
+\[
+ m_t(d)=f(x_t)+\inner{g_t}d+\frac12d^\top H_td.
+\]
+当 $H_t\succ0$ 时，该模型唯一极小点解方程
+\begin{equation}
+ H_td_t=-g_t,
+ \qquad x_{t+1}=x_t+\alpha_td_t.
+ \label{l1:newton-step}
+\end{equation}
+而且 $g_t^\top d_t=-g_t^\top H_t^{-1}g_t<0$，所以非零梯度下它是下降方向。对严格凸二次目标，Hessian 不随位置改变，取 $\alpha_t=1$ 一步到达最优点。
+
+这并不意味着 Newton 法总比梯度下降快。每步需要表示或近似曲率、求解线性系统；在高维学习问题中，这些成本可能显著。更关键的是，远离最优点时二次模型可能不准确，非凸 Hessian 还可能不正定。一个求解了线性方程的向量，不一定是原目标的下降方向。
+
+\begin{example}[步长阻尼与 Hessian 修正处理不同问题]
+\label{l1:ex-newton}
+先看凸函数 $f(x)=e^x-x$，唯一最优点为0。Newton 方向为
+\[
+ d(x)=-\frac{e^x-1}{e^x}=e^{-x}-1.
+\]
+从 $x_0=-2$ 出发，$d_0=e^2-1\approx6.389$。全步长到达 $x_1\approx4.389$，函数值从约2.135增至约76.2。方向本身是下降方向，但走得过远，二次近似失效。
+
+取 Armijo 参数 $c=0.1$、回缩因子 $\beta=1/2$。试探 $\alpha=1$ 失败；$\alpha=1/2$ 时函数值约2.107，仍未达到所要求的充分下降；$\alpha=1/4$ 时到达约 $-0.403$，函数值约1.071，满足条件。这是通过缩短步长来控制模型误差。
+
+再看非凸函数 $h(x)=x^4/4-x^2/2$。在 $x=0.1$，有 $h'(x)=-0.099$、$h''(x)=-0.97$，Newton 方向约为 $-0.1021$，与梯度内积为正。此时方向向局部极大点0移动，任意足够小的正步长都会上升。仅做步长回缩无法把上升方向变成下降方向；必须先修正曲率模型或更换方向。
+\end{example}
+
+一种曲率修正是求解
+\[
+ (H_t+\tau_t I)d_t=-g_t,
+ \qquad H_t+\tau_t I\succ0,
+\]
+再配合线搜索。这里 $\tau_t$ 改变方向，$\alpha_t$ 改变沿该方向走多远。二者有不同职责。还可以使用信赖域，直接限制二次模型的可信区域；其完整理论留作Nocedal \& Wright (2006)的延伸阅读。
+
+\subsubsection{选读：局部二次收敛的准确条件 $\bigstar$}
+
+\begin{theorem}[Newton 法的局部误差界]
+\label{l1:thm-newton-local}
+设 $\nabla f(x^*)=0$。在以 $x^*$ 为中心的某个凸邻域中，假设
+\[
+ \nabla^2f(x)\succeq\mu I\quad(\mu>0),\qquad
+ \norm{\nabla^2f(x)-\nabla^2f(y)}_2\leq M\norm{x-y}.
+\]
+若当前点 $x_t$ 位于该邻域，Newton 全步的误差满足
+\begin{equation}
+ \norm{x_{t+1}-x^*}\leq\frac{M}{2\mu}\norm{x_t-x^*}^2.
+ \label{l1:newton-quadratic}
+\end{equation}
+若初始点足够近，使上述误差界保证后续点始终留在邻域内，则全步 Newton 法局部二次收敛。
+\end{theorem}
+
+\begin{proof}
+令 $e_t=x_t-x^*$，由梯度的积分表达式，
+\[
+ g_t=\int_0^1\nabla^2 f(x^*+se_t)e_t\,ds.
+\]
+因此
+\[
+ e_{t+1}=H_t^{-1}\int_0^1
+ \bigl[H_t-\nabla^2f(x^*+se_t)\bigr]e_t\,ds.
+\]
+利用 $\norm{H_t^{-1}}_2\leq1/\mu$ 与 Hessian 的 Lipschitz 条件，积分上界为
+\[
+ \frac1\mu\int_0^1M(1-s)\norm{e_t}^2\,ds
+ =\frac{M}{2\mu}\norm{e_t}^2.
+\]
+例如选取包含于原邻域、半径不超过 $\mu/M$ 的球，就可由误差至少减半保证迭代不离开该球；$M=0$ 时对应局部精确二次模型。
+\end{proof}
+
+“二次收敛”是局部误差递推的阶数，不能解释成对任何初始化都只需很少步，也不能忽略求线性系统的数值误差。精确理论为阻尼策略提供目标：远处先保证进展，进入合适区域后再利用全步的快速收敛。
+
+\subsection{预条件：改变更新所使用的几何}
+\label{l1:preconditioning}
+
+选择对称正定矩阵 $P$，考虑
+\begin{equation}
+ x_{t+1}=x_t-\eta P\nabla f(x_t).
+ \label{l1:precondition-update}
+\end{equation}
+它恰好是下列局部模型的最小点：
+\[
+ \argmin_z\left\{\inner{\nabla f(x_t)}{z-x_t}
+ +\frac1{2\eta}(z-x_t)^\top P^{-1}(z-x_t)\right\}.
+\]
+换言之，$P^{-1}$ 定义位移的代价。在某个方向给更小的位移代价，就允许该方向更大的更新。这比“每个坐标分别乘一个学习率”的描述更一般，因为 $P$ 可以包含非对角项。
+
+令 $x=P^{1/2}z$，定义 $\widetilde f(z)=f(P^{1/2}z)$，则\eqref{l1:precondition-update}等价于在 $z$ 坐标对 $\widetilde f$ 做普通梯度下降。若原目标为 Hessian $H\succ0$ 的二次函数，新的 Hessian 是
+\begin{equation}
+ \widetilde H=P^{1/2}HP^{1/2}.
+ \label{l1:precondition-hessian}
+\end{equation}
+有效条件数应根据这个对称矩阵计算。$PH$ 虽不一定对称，但与它相似，具有相同正特征值。取 $P=H^{-1}$ 时，$\widetilde H=I$；对于大型问题，恰恰是精确构造和应用这个逆矩阵的成本促使我们研究对角、块对角或其他结构近似。
+
+\begin{example}[标准化不等于白化]
+\label{l1:ex-whitening}
+考虑 $H=\begin{pmatrix}1&\rho\\\rho&1\end{pmatrix}$，$0<\rho<1$。两个坐标的尺度已经相同，对角预条件 $P=\diag(H)^{-1}=I$ 完全不改变问题。然而 $H$ 的特征值是 $1+\rho$ 与 $1-\rho$，条件数为 $(1+\rho)/(1-\rho)$；当 $\rho=0.99$ 时条件数为199。
+
+取完整预条件 $P=H^{-1}$ 则有效条件数为1。这说明差异不仅来自边际尺度，也来自坐标之间的相关性。对数据协方差 $\Sigma$，逐坐标标准化得到的是 $D^{-1}\Sigma D^{-1}$，一般只是对角为1的相关矩阵；只有合适的完整白化才把它变为单位阵。后续讨论 BatchNorm、LayerNorm 或自适应优化器时，不能把它们直接称为精确白化。
+\end{example}
+
+预条件也揭示了参数化的意义：同一个预测函数若用不同坐标表示，Euclidean 梯度下降通常产生不同的函数更新。只有同时变换更新所用的几何，才可能保留相同轨迹。后续课程（$\mu$P 一讲）会把这一观察推广到网络 Jacobian 与有效训练核。
+
+\subsection{欠定最小二乘：优化器会选择哪个解}
+\label{l1:min-norm}
+
+设 $A\in\R^{n\times d}$ 非零但可能秩亏，考虑
+\[
+ \min_x\frac12\norm{Ax-b}^2.
+\]
+当 $\ker A\ne\{0\}$ 时，目标无法区分沿零空间的参数变化。即使训练预测唯一，参数解也可能有无穷多个。此时我们需要回答两个问题：算法是否收敛，以及收敛到哪一个最优解。
+
+\begin{theorem}[梯度下降的最小范数选择]
+\label{l1:thm-min-norm}
+设 $A\ne0$，固定步长满足 $0<\eta<2/\norm A_2^2$。对最小二乘目标作梯度下降，则
+\begin{equation}
+ x_t\longrightarrow A^\dagger b+\Pi_{\ker A}x_0,
+ \label{l1:min-norm-limit}
+\end{equation}
+其中 $A^\dagger$ 是 Moore--Penrose 伪逆，$\Pi_{\ker A}$ 是到 $A$ 零空间的正交投影。特别地，从 $x_0=0$ 出发，极限是所有最小二乘解中 Euclidean 范数最小的解。
+\end{theorem}
+
+\begin{proof}
+取紧致奇异值分解 $A=U_r\Sigma_rV_r^\top$，其中 $r=\rank A$、$\Sigma_r=\diag(\sigma_1,\ldots,\sigma_r)$ 且 $\sigma_i>0$。每次更新 $-\eta A^\top(Ax_t-b)$ 都在 $\operatorname{range}(A^\top)$ 中，所以零空间分量保持为 $\Pi_{\ker A}x_0$。
+
+在第 $i$ 个右奇异向量方向，记 $z_{t,i}=v_i^\top x_t$，则
+\[
+ z_{t+1,i}=(1-\eta\sigma_i^2)z_{t,i}
+              +\eta\sigma_i u_i^\top b.
+\]
+步长条件保证 $|1-\eta\sigma_i^2|<1$，其极限为 $u_i^\top b/\sigma_i$。合起来就是 $V_r\Sigma_r^{-1}U_r^\top b=A^\dagger b$。
+
+全部最小二乘解为 $A^\dagger b+v$，$v\in\ker A$。两部分正交，故
+\[
+ \norm{A^\dagger b+v}^2=\norm{A^\dagger b}^2+\norm v^2.
+\]
+取 $v=0$ 得到唯一最小范数解。该证明不要求 $Ax=b$ 一致。
+\end{proof}
+
+该结论是一个完整的隐式偏置例子：目标函数没有写入 $\norm x^2$ 惩罚，但初始化与更新结构仍选出某一类解。这个选择不等于加入固定强度的岭正则；岭回归通常改变拟合结果，而这里极限仍然精确最小化原始最小二乘损失。
+
+\subsubsection{预条件怎样改变所选解}
+
+对固定 $P\succ0$，从0出发作预条件梯度下降。通过 $x=P^{1/2}z$ 变换，普通梯度下降在 $z$ 空间选择最小 $\norm z$ 的解，所以在 $x$ 空间选择最小 $x^\top P^{-1}x$ 的最小二乘解。若 $A$ 满行秩，则 $Ax=b$ 总可行，且
+\begin{equation}
+ x_P=P A^\top(AP A^\top)^{-1}b.
+ \label{l1:weighted-min-norm}
+\end{equation}
+相应稳定步长需要满足 $0<\eta<2/\norm{AP^{1/2}}_2^2$。同样的训练误差不保证同样的参数，也不保证在新输入上给出同样的预测。
+
+\begin{example}[同一条插值直线上的两种选择]
+\label{l1:ex-min-norm}
+设 $A=(1\ \ 2)$、$b=1$。所有插值解满足 $x_1+2x_2=1$。普通梯度下降从0出发，每步都沿向量 $(1,2)^\top$ 移动，因此极限必为该直线与 $\operatorname{span}(1,2)^\top$ 的交点：
+\[
+ x_I=\frac15(1,2)^\top=(1/5,2/5)^\top.
+\]
+取 $P=\diag(4,1)$，更新方向改为 $(4,2)^\top$。由\eqref{l1:weighted-min-norm}，
+\[
+ x_P=\frac18(4,2)^\top=(1/2,1/4)^\top.
+\]
+二者都使训练损失为0，但 Euclidean 范数平方分别为 $1/5$ 与 $5/16$。第二个解最小化的是 $x_1^2/4+x_2^2$，其值为 $1/8$，低于第一个解的 $17/100$。若测试输入为 $(1,0)$，两者预测分别为 $1/5$ 与 $1/2$。只看训练损失无法判断哪一个预测更合理，还需要关于数据生成过程的假设。
+\end{example}
+
+\subsection{凸优化的标准形式与问题层次}
+%----------------------------------------
+
+\begin{blackboard}[标准形式]
+
+\[
+\begin{aligned}
+\min_{x} \quad & f_0(x) \\
+\text{s.t.} \quad & f_i(x) \leq 0, \quad i = 1, \ldots, m \\
+& a_j^Tx = b_j, \quad j = 1, \ldots, p
+\end{aligned}
+\]
+要求 $f_0, f_1,\dots,f_m$ 凸，\textbf{等式约束必须仿射}。
+
+\textbf{为什么等式只能是仿射}：$h(x) = 0 \iff h(x)\leq 0$ 且 $-h(x) \leq 0$，要两个都凸，$h$ 必须既凸又凹，即仿射。\\
+\textbf{反例}：$x^2 + y^2 = 1$ 的可行集是圆周（非凸）；而 $x^2+y^2 \leq 1$ 是圆盘（凸）。\textbf{“等于”与“不超过”之间隔着一个 NP-hard。}（回忆 $x_i^2 = x_i$！）
+
+\end{blackboard}
+
+\begin{insight}[既然梯度下降能解无约束凸优化，为什么还要约束？]
+
+\begin{enumerate}
+    \item \textbf{现实问题本身就有约束}：预算、库存非负、概率和为 1、功率上限、安全距离。
+    \item \textbf{硬约束 $\neq$ 罚函数}：$\min f + \rho\max(0, g)$ 的解一般不严格可行；安全与物理可行性要求约束精确成立。
+    \item \textbf{约束改变最优解的位置}：无约束最优点在可行域外时，梯度下降“直奔”它而去，给出不可行解。
+\end{enumerate}
+所以需要专门的理论（Lagrangian、KKT——第三部分）和专门的算法（投影梯度、单纯形、内点法——下一节）。
+
+\end{insight}
+
+\begin{blackboard}[常见凸优化问题族]
+
+\textbf{1. 线性规划 (LP)}：$\min_x c^T x$ s.t.\ $Ax \leq b$, $Cx = d$。\\
+\textbf{例（生产计划）}：工厂生产两种产品，单位利润 $3, 5$；设备工时约束 $x_1 \leq 4$, $2x_2 \leq 12$, $3x_1 + 2x_2 \leq 18$。
+\[
+\max\ 3x_1 + 5x_2 \quad\text{s.t.}\quad x_1\leq 4,\ 2x_2\leq 12,\ 3x_1+2x_2\leq 18,\ x\geq 0.
+\]
+最优解在顶点 $(2,6)$，利润 $36$。\textbf{LP 的最优解总能在顶点取到}——这正是单纯形法“沿顶点走”的依据。
+
+\begin{center}
+\begin{tikzpicture}[scale=0.45]
+    \fill[green!20] (0,0) -- (4,0) -- (4,3) -- (2,6) -- (0,6) -- cycle;
+    \draw[thick, green!50!black] (0,0) -- (4,0) -- (4,3) -- (2,6) -- (0,6) -- cycle;
+    \draw[->] (0,0) -- (7,0) node[right] {$x_1$};
+    \draw[->] (0,0) -- (0,8) node[above] {$x_2$};
+    \foreach \p in {(0,0),(4,0),(4,3),(2,6),(0,6)} \fill[black] \p circle (4pt);
+    \fill[red] (2,6) circle (6pt) node[above right] {\small 最优 $(2,6)$};
+    \draw[dashed, myred, thick] (-0.5, 7.5) -- (6.5, 3.3);
+    \draw[->, thick, myred] (4.5, 4.2) -- (5.1, 5.2) node[right] {\small $c$};
+\end{tikzpicture}
+\end{center}
+
+\textbf{2. 二次规划 (QP)}：$\min_x \frac12 x^T P x + q^T x$ s.t.\ $Ax \leq b$，$P \succeq 0$。
+\begin{itemize}
+    \item \textbf{Markowitz 投资组合}：$\min_w w^T\Sigma w$ s.t.\ $\mu^Tw \geq r_{\min}$, $\mathbf 1^Tw = 1$, $w\geq 0$；
+    \item \textbf{SVM}：$\min_{w,b,\xi} \frac12\|w\|^2 + C\sum_i\xi_i$ s.t.\ $y_i(w^Tx_i + b)\geq 1 - \xi_i$, $\xi\geq 0$；
+    \item \textbf{岭回归}：$\min_w \|Xw - y\|^2 + \lambda\|w\|^2$，闭式解 $w = (X^TX + \lambda I)^{-1}X^Ty$。
+\end{itemize}
+
+\textbf{3. 二阶锥规划 (SOCP)}：$\min_x c^T x$ s.t.\ $\|A_i x + b_i\|_2 \leq c_i^T x + d_i$。\\
+\textbf{例（鲁棒 LP）}：约束系数不确定 $a_i \in \{\bar a_i + u : \|u\|_2\leq \rho\}$，要求对所有可能的 $a_i$ 都满足 $a_i^Tx \leq b_i$：
+\[
+\sup_{\|u\|\leq\rho}(\bar a_i + u)^Tx \leq b_i \iff \bar a_i^Tx + \rho\|x\|_2 \leq b_i.
+\]
+一个无穷多约束的 LP 变成了一个 SOCP——又是“上确界保凸”在发挥作用。
+
+\textbf{4. 半定规划 (SDP)}：$\min_X \langle C, X \rangle$ s.t.\ $\langle A_i, X \rangle = b_i$, $X \succeq 0$。
+\begin{itemize}
+    \item \textbf{Max-Cut 松弛}（Goemans--Williamson）：把 $x_ix_j$ 换成 $X_{ij}$，$x\in\{\pm1\}^n$ 换成 $X\succeq 0,\ X_{ii}=1$（丢掉 $\mathrm{rank}X=1$），再随机超平面舍入，得到 $0.878$ 近似比。
+    \item \textbf{矩阵补全}：$\min\|X\|_*$ s.t.\ $X_{ij} = M_{ij},\ (i,j)\in\Omega$——秩是非凸的，核范数是它的最紧凸包络，可写成 SDP。
+    \item \textbf{控制稳定性（Lyapunov LMI）}：$\dot x = Ax$ 稳定 $\iff$ 存在 $P\succ 0$ 使 $A^TP + PA \prec 0$。
+\end{itemize}
+
+\end{blackboard}
+
+\begin{blackboard}[凸优化问题层次]
+
+\begin{center}
+\begin{tikzpicture}[scale=0.85]
+    \draw[thick, fill=myblue!5] (0,0) ellipse (6.2 and 3.0);
+    \draw[thick, fill=myblue!12] (-0.8,-0.3) ellipse (4.8 and 2.4);
+    \draw[thick, fill=myblue!20] (-1.6,-0.55) ellipse (3.5 and 1.8);
+    \draw[thick, fill=myblue!30] (-2.3,-0.75) ellipse (2.3 and 1.25);
+    \draw[thick, fill=myblue!45] (-2.9,-0.9) ellipse (1.2 and 0.7);
+    \node at (-2.9,-0.9) {LP};
+    \node at (-1.0,-0.85) {QP};
+    \node at (0.75,-0.6) {SOCP};
+    \node at (2.6,-0.4) {SDP};
+    \node at (4.7, 0.0) {凸优化};
+    \node[font=\small, align=center] at (0, 2.45) {凸 + 高效分离 oracle $\Rightarrow$ 多项式时间};
+\end{tikzpicture}
+\end{center}
+
+\textbf{包含关系}：LP $\subset$ 凸 QP $\subset$ SOCP $\subset$ SDP $\subset$ 一般凸锥规划。\\
+越往外表达能力越强，求解器越慢：LP 可到千万变量，SDP 通常只到几千维矩阵。\\
+\textbf{建模的艺术}：把问题写进\textbf{尽可能内层}的问题族里。
+
+\end{blackboard}
+
+%==== 长版补充（2026 第2周）====
+\subsection{机器学习视角：凸优化的现代应用}
+%========================================
+
+\begin{blackboard}[机器学习 = 优化]
+
+几乎所有机器学习都可以写成：
+\[
+\min_\theta \underbrace{\frac{1}{n} \sum_{i=1}^n \ell(f_\theta(x_i), y_i)}_{\text{经验风险}} + \underbrace{\lambda R(\theta)}_{\text{正则化}}
+\]
+
+\begin{center}
+\begin{tabular}{c|c|c}
+模型 & 损失函数 $\ell$ & 正则化 $R$ \\
+\hline
+线性回归 & $(y - w^Tx)^2$ & $\|w\|_2^2$（岭回归） \\
+Logistic 回归 & $\log(1 + e^{-y \cdot w^Tx})$ & $\|w\|_2^2$ 或 $\|w\|_1$ \\
+SVM & $\max(0, 1 - y \cdot w^Tx)$ & $\|w\|_2^2$ \\
+神经网络 & 交叉熵 & $\|W\|_F^2$（weight decay）
+\end{tabular}
+\end{center}
+
+\textbf{关键问题}：哪些是凸的？哪些不是？
+
+\end{blackboard}
+
+\begin{blackboard}[凸 vs 非凸机器学习]
+
+\begin{center}
+\begin{tabular}{c|c|c}
+& \textbf{凸} & \textbf{非凸} \\
+\hline
+\textbf{模型} & 线性回归、Logistic、SVM & 神经网络、矩阵分解 \\
+& Lasso、岭回归 & 深度学习 \\
+\hline
+\textbf{优点} & 全局最优保证 & 表达能力强 \\
+& 理论完善 & 能学复杂模式 \\
+\hline
+\textbf{缺点} & 表达能力有限 & 可能陷入局部最优 \\
+& 只能学线性边界 & 理论不完善 \\
+\hline
+\textbf{优化方法} & 内点法、坐标下降 & SGD、Adam \\
+& 精确解或收敛保证 & 启发式，实践有效
+\end{tabular}
+\end{center}
+
+\end{blackboard}
+
+\begin{blackboard}[为什么深度学习``不需要''凸优化？]
+
+\textbf{传统观点}：非凸 = 噩梦（局部最优、鞍点）
+
+\textbf{现代发现}：深度网络的损失景观有特殊结构
+
+\begin{enumerate}
+    \item \textbf{过参数化}：参数远多于数据，存在很多全局最优
+    \item \textbf{鞍点主导}：高维空间中，局部最优很少，大多是鞍点
+    \item \textbf{好的局部最优}：即使是局部最优，泛化性能也很好
+    \item \textbf{隐式正则化}：SGD 本身倾向于找``平坦''的最优解
+\end{enumerate}
+
+\begin{center}
+\begin{tikzpicture}[scale=0.6]
+    % 低维：很多局部最优
+    \begin{scope}
+        \draw[->] (0, 0) -- (5, 0);
+        \draw[->] (0, 0) -- (0, 3);
+        \draw[thick, blue, domain=0.2:4.8, samples=100] plot (\x, {1 + 0.5*sin(3*\x r) + 0.3*sin(7*\x r)});
+        \node[below] at (2.5, -0.3) {低维：很多局部最优};
+    \end{scope}
+    
+    % 高维：鞍点主导
+    \begin{scope}[xshift=7cm]
+        \draw[->] (0, 0) -- (5, 0);
+        \draw[->] (0, 0) -- (0, 3);
+        \draw[thick, blue, domain=0.2:4.8, samples=100] plot (\x, {2 - 0.3*(\x-2.5)*(\x-2.5) + 0.5});
+        \fill[red] (2.5, 2.5) circle (2pt);
+        \node[above, red] at (2.5, 2.5) {鞍点};
+        \node[below] at (2.5, -0.3) {高维：鞍点主导};
+    \end{scope}
+\end{tikzpicture}
+\end{center}
+
+\textbf{但是}：凸优化的思想仍然重要！
+
+\end{blackboard}
+
+\begin{blackboard}[凸优化思想在深度学习中的应用]
+
+\textbf{1. 分层凸松弛}
+
+神经网络训练非凸，但每一层固定其他层后是凸的：
+\begin{itemize}
+    \item 固定 $W_2$，优化 $W_1$：凸问题
+    \item 交替优化：坐标下降的思想
+\end{itemize}
+
+\textbf{2. 正则化 = 凸约束}
+
+$L_2$ 正则化：$\min \text{Loss} + \lambda \|w\|_2^2$
+
+等价于约束优化：$\min \text{Loss}$ s.t. $\|w\|_2 \leq R$
+
+对偶变量 $\lambda$ = 约束的影子价格！
+
+\textbf{3. 对偶在 Kernel 方法中的核心作用}
+
+SVM 对偶：
+\[
+\max_\alpha \sum_i \alpha_i - \frac{1}{2} \sum_{i,j} \alpha_i \alpha_j y_i y_j K(x_i, x_j)
+\]
+
+核技巧（Kernel Trick）完全依赖对偶形式！
+
+\textbf{4. KKT 条件 $\to$ 最优性检验}
+
+即使用 SGD 训练，也可以用 KKT 残差判断是否收敛
+
+\end{blackboard}
+
+\begin{blackboard}[现代机器学习中的凸子问题]
+
+\textbf{很多非凸问题包含凸子问题}：
+
+\begin{center}
+\begin{tabular}{c|c}
+\textbf{问题} & \textbf{凸子问题} \\
+\hline
+神经网络训练 & 最后一层是凸的（固定特征） \\
+EM 算法 & M-step 通常是凸的 \\
+矩阵分解 & 固定一个因子，另一个是凸的 \\
+变分推断 & ELBO 优化常是凸的 \\
+强化学习 & Policy evaluation 是线性方程 \\
+对抗训练 & 内层 max 可能是凸的
+\end{tabular}
+\end{center}
+
+\textbf{启示}：理解凸优化 = 理解复杂系统的``积木块''
+
+\end{blackboard}
+
+\begin{blackboard}[Logistic 回归的凸性证明 $\bigstar$]
+
+\textbf{损失函数}：
+\[
+L(w) = \sum_{i=1}^n \log(1 + e^{-y_i w^T x_i})
+\]
+
+\textbf{要证}：$L(w)$ 是凸函数
+
+\textbf{证明}：设 $\ell(z) = \log(1 + e^{-z})$，则 $L(w) = \sum_i \ell(y_i w^T x_i)$
+
+\textbf{Step 1}：证明 $\ell(z)$ 是凸的
+\[
+\ell'(z) = \frac{-e^{-z}}{1 + e^{-z}} = \frac{-1}{1 + e^z} = -(1 - \sigma(z))
+\]
+\[
+\ell''(z) = \sigma(z)(1 - \sigma(z)) \geq 0 \quad \checkmark
+\]
+
+\textbf{Step 2}：$\ell(y_i w^T x_i)$ 是 $w$ 的凸函数
+
+因为 $y_i w^T x_i$ 是 $w$ 的仿射函数，凸函数复合仿射仍是凸
+
+\textbf{Step 3}：凸函数的和是凸函数 \hfill $\square$
+
+\textbf{加上正则化}：$L(w) + \lambda \|w\|_2^2$ 是\textbf{强凸}的（$\lambda > 0$）
+
+\end{blackboard}
+
+%========================================
+\subsection{GPU 改变现代优化}
+%========================================
+
+\begin{blackboard}[经典优化 vs 现代优化]
+
+\textbf{经典优化}（1960s-2000s）：
+
+\begin{itemize}
+    \item 内点法、单纯形法
+    \item 每步计算量大，但步数少
+    \item 适合中等规模问题（$n < 10^5$）
+    \item 需要精确的二阶信息（Hessian）
+\end{itemize}
+
+\textbf{现代优化}（2010s-）：
+
+\begin{itemize}
+    \item 随机梯度下降（SGD）及其变体
+    \item 每步计算量小，但步数多
+    \item 适合超大规模问题（$n > 10^9$）
+    \item 只需要一阶信息（梯度）
+\end{itemize}
+
+\textbf{为什么变了？}
+
+\end{blackboard}
+
+\begin{gpubox}[GPU 的出现改变了游戏规则]
+
+\textbf{内点法的瓶颈}：
+
+每步需要解线性系统 $H \Delta x = -g$，其中 $H$ 是 Hessian
+
+\begin{itemize}
+    \item 形成 $H$：$O(n^2)$ 存储
+    \item 求解线性系统：$O(n^3)$ 或稀疏情况 $O(n^{1.5})$
+    \item \textbf{很难并行化}
+\end{itemize}
+
+\textbf{梯度下降的优势}：
+
+每步只需计算 $x \leftarrow x - \alpha \nabla f(x)$
+
+\begin{itemize}
+    \item 只需 $O(n)$ 存储
+    \item 计算梯度：可以高度并行化
+    \item \textbf{完美匹配 GPU 架构}
+\end{itemize}
+
+\end{gpubox}
+
+\begin{blackboard}[数值对比]
+
+\textbf{问题}：$n = 10^6$ 变量的凸优化
+
+\begin{center}
+\begin{tabular}{c|c|c|c}
+方法 & 每步复杂度 & 收敛步数 & 实际时间 \\
+\hline
+内点法 (CPU) & $O(n^3)$ & $\sim 50$ & 几天（内存不够） \\
+梯度下降 (CPU) & $O(n)$ & $\sim 10^4$ & 几小时 \\
+梯度下降 (GPU) & $O(n)$ 并行 & $\sim 10^4$ & \textbf{几分钟}
+\end{tabular}
+\end{center}
+
+\textbf{深度学习的选择}：
+
+神经网络参数量：$n \sim 10^9$（GPT-3 有 1750 亿参数）
+
+内点法？绝对不可能。只能用 SGD + GPU。
+
+\end{blackboard}
+
+\begin{blackboard}[批量优化：GPU 的超能力]
+
+\textbf{场景}：需要解 1000 个独立的小优化问题
+
+\textbf{传统方法}（顺序）：
+\begin{itemize}
+    \item 每个问题 0.1 秒
+    \item 总时间：$1000 \times 0.1 = 100$ 秒
+\end{itemize}
+
+\textbf{GPU 方法}（并行）：
+\begin{itemize}
+    \item 1000 个问题同时求解
+    \item 总时间：$\approx 0.1$ 秒（几乎和 1 个问题一样）
+\end{itemize}
+
+\textbf{加速比}：$\sim 1000\times$
+
+\textbf{应用}：
+\begin{itemize}
+    \item 强化学习：同时模拟 1000 个环境
+    \item 超参数搜索：同时训练 1000 个模型
+    \item 蒙特卡洛：同时采样 1000 条路径
+\end{itemize}
+
+\end{blackboard}
+
+\begin{insight}[理论 vs 实践的张力]
+
+\textbf{理论}说：
+
+凸优化用内点法，$O(\sqrt{n})$ 步收敛，每步 $O(n^3)$
+
+\textbf{实践}说：
+
+管他收敛多少步，能在 GPU 上跑、能处理 $10^9$ 变量才是王道
+
+\textbf{调和}：
+
+\begin{itemize}
+    \item 小问题（$n < 10^4$）：内点法仍是王者
+    \item 大问题（$n > 10^6$）：一阶方法 + GPU
+    \item 结构化问题：针对性算法（如 ADMM）
+\end{itemize}
+
+\textbf{本课程}：两种视角都要学，知道何时用哪种
+
+\end{insight}
+
+%========================================
+\subsection{近端梯度法 $\bigstar$}
+%========================================
+
+\begin{blackboard}[问题设置：光滑 + 不可微]
+
+许多实际优化问题的目标函数由两部分组成：
+\[
+\min_x \quad \underbrace{f(x)}_{\text{光滑凸（有梯度）}} + \underbrace{g(x)}_{\text{不可微凸（无梯度）}}
+\]
+
+典型的 $g$：
+\begin{center}
+\begin{tabular}{c|c|l}
+$g(x)$ & 名称 & 用途 \\
+\hline
+$\lambda\|x\|_1$ & $\ell_1$ 范数 & 稀疏回归（LASSO）、特征选择 \\
+$\mathbf{1}_C(x)$ & 指示函数 & 投影到凸集（等式 / 不等式约束） \\
+$\lambda\|X\|_*$ & 核范数 & 矩阵补全（低秩约束） \\
+$\lambda\|\nabla x\|_1$ & Total Variation & 图像去噪（保边缘）
+\end{tabular}
+\end{center}
+
+\textbf{为什么不能直接梯度下降？}$g$ 不可微，$\nabla g$ 不存在，无法直接写出迭代格式。
+
+\end{blackboard}
+
+\begin{blackboard}[推导：从二次近似出发]
+
+\textbf{普通梯度下降的本质}：每步最小化 $f$ 在当前点 $x^{(t)}$ 处的二次上界：
+\[
+x^{(t+1)} = \arg\min_x \; \underbrace{f(x^{(t)}) + \nabla f(x^{(t)})^\top(x - x^{(t)}) + \frac{L}{2}\|x - x^{(t)}\|^2}_{\text{$f$ 的二次近似上界（$L$-光滑保证）}}
+\]
+
+化简后就是 $x^{(t+1)} = x^{(t)} - \frac{1}{L}\nabla f(x^{(t)})$。
+
+\textbf{加入不可微项 $g$}：保持 $g$ 原样，只对 $f$ 做二次近似：
+\begin{align*}
+x^{(t+1)} &= \arg\min_x \;\; g(x) + f(x^{(t)}) + \nabla f(x^{(t)})^\top(x - x^{(t)}) + \frac{L}{2}\|x - x^{(t)}\|^2 \\
+&= \arg\min_x \;\; g(x) + \frac{L}{2}\left\|x - \underbrace{\left(x^{(t)} - \frac{1}{L}\nabla f(x^{(t)})\right)}_{z^{(t)}:\ \text{梯度步之后的点}}\right\|^2
+\end{align*}
+
+（常数项 $f(x^{(t)}) - \frac{1}{2L}\|\nabla f(x^{(t)})\|^2$ 与 $x$ 无关，已略去。）
+
+\textbf{分两步理解}：
+\begin{enumerate}
+    \item \textbf{梯度步}：对光滑部分 $f$ 做一步梯度下降，得到 $z^{(t)} = x^{(t)} - \frac{1}{L}\nabla f(x^{(t)})$
+    \item \textbf{近端步}：把 $z^{(t)}$ "投影"回让 $g$ 小的区域，得到 $x^{(t+1)}$
+\end{enumerate}
+
+\end{blackboard}
+
+\begin{blackboard}[近端算子的定义]
+
+\begin{definition}[近端算子]
+函数 $g$ 的近端算子（proximal operator）：
+\[
+\operatorname{prox}_{\frac{1}{L}g}(z) = \arg\min_x \;\; g(x) + \frac{L}{2}\|x - z\|^2
+\]
+\end{definition}
+
+\textbf{含义}：找一个既让 $g$ 小（第一项）、又离 $z$ 不远（第二项）的点；$1/L$ 控制两者的权衡。
+
+\textbf{关键性质}：
+\begin{itemize}
+    \item 当 $g$ 是凸函数时，近端算子有\textbf{唯一解}（严格凸的 $\|x-z\|^2$ 确保唯一性）
+    \item 近端算子是\textbf{非扩张映射}：$\|\operatorname{prox}(z) - \operatorname{prox}(z')\| \leq \|z - z'\|$
+    \item 当 $g = 0$ 时，$\operatorname{prox}(z) = z$（退化为恒等映射）
+\end{itemize}
+
+\textbf{完整算法（近端梯度法，PGM）}：
+\[
+\boxed{z^{(t)} = x^{(t)} - \frac{1}{L}\nabla f(x^{(t)}), \qquad x^{(t+1)} = \operatorname{prox}_{\frac{1}{L}g}\!\left(z^{(t)}\right)}
+\]
+
+\end{blackboard}
+
+\begin{blackboard}[三个最重要的近端算子]
+
+\textbf{1. $g(x) = \lambda\|x\|_1$（LASSO / 稀疏约束）}
+
+逐分量求解：对每个分量 $\min_{x_i} \lambda|x_i| + \frac{L}{2}(x_i - z_i)^2$，得\textbf{软阈值算子}：
+\[
+\operatorname{prox}(z_i) = \operatorname{sign}(z_i)\cdot\max\!\left(|z_i| - \frac{\lambda}{L},\; 0\right)
+\]
+
+\begin{center}
+\begin{tikzpicture}[scale=0.85]
+    \draw[->] (-3.2, 0) -- (3.2, 0) node[right] {$z_i$};
+    \draw[->] (0, -2.2) -- (0, 2.2) node[above] {$\operatorname{prox}(z_i)$};
+    % 恒等线（虚线）
+    \draw[dashed, gray] (-3,-3) -- (3,3);
+    % 软阈值曲线
+    \def\lam{0.8}
+    \draw[myblue, very thick] (-3, {-3+\lam}) -- (-\lam, 0) -- (\lam, 0) -- (3, {3-\lam});
+    % 标注
+    \draw[<->] (0, -0.35) -- (\lam, -0.35) node[midway, below, font=\small] {$\lambda/L$};
+    \draw[<->] (0, 0.35) -- (-\lam, 0.35) node[midway, above, font=\small] {$\lambda/L$};
+    \node[myblue, font=\small] at (2.5, 1.2) {软阈值};
+    \node[gray, font=\small] at (2.5, 2.8) {恒等};
+\end{tikzpicture}
+\end{center}
+
+绝对值 $< \lambda/L$ 的分量\textbf{精确置零}（稀疏性的来源！），其余向零收缩 $\lambda/L$。
+
+\vspace{0.5em}
+\textbf{2. $g(x) = \mathbf{1}_C(x)$（凸集指示函数）}
+
+$\mathbf{1}_C(x) = 0$（若 $x \in C$）或 $+\infty$（否则）。近端算子退化为\textbf{投影}：
+\[
+\operatorname{prox}(z) = \operatorname{Proj}_C(z) = \arg\min_{x \in C} \|x - z\|^2
+\]
+
+近端梯度法退化为\textbf{投影梯度下降（PGD）}：先做梯度步，再投影回可行域。
+
+\vspace{0.5em}
+\textbf{3. $g(X) = \lambda\|X\|_*$（核范数，矩阵补全）}
+
+设 $Z = U\,\Sigma V^\top$（SVD），近端算子为\textbf{奇异值软阈值（SVT）}：
+\[
+\operatorname{prox}(Z) = U\;\operatorname{diag}\!\left(\max\!\left(\sigma_i - \frac{\lambda}{L},\; 0\right)\right) V^\top
+\]
+
+对奇异值做软阈值——小奇异值置零，降低矩阵秩，推动低秩结构。
+
+\end{blackboard}
+
+\begin{blackboard}[近端算子为什么"不用解优化"？]
+
+\textbf{澄清一个常见误解}：近端算子本身确实是个优化问题：
+\[
+\operatorname{prox}_{\alpha g}(z) = \arg\min_x \;\; g(x) + \frac{1}{2\alpha}\|x - z\|^2
+\]
+并没有回避优化。说"不用解优化"的意思是：对常见的 $g$，这个问题有\textbf{闭合形式解}，直接套公式 $O(n)$ 算完，\textbf{无需迭代}。
+
+\begin{center}
+\begin{tabular}{c|c|c}
+$g(x)$ & $\operatorname{prox}_{\alpha g}(z)$ 的闭合形式 & 计算量 \\
+\hline
+$\lambda\|x\|_1$ & 软阈值，逐元素操作 & $O(n)$ \\
+$\mathbf{1}_C(x)$，$C$ 是半空间 & 一次内积 + 截断 & $O(n)$ \\
+$\mathbf{1}_C(x)$，$C$ 是球 & 归一化 & $O(n)$ \\
+$\lambda\|x\|_2$（group lasso） & 向量软阈值 & $O(n)$ \\
+$\lambda\|X\|_*$ & SVD + 奇异值软阈值 & $O(n^3)$ \\
+\end{tabular}
+\end{center}
+
+\end{blackboard}
+
+\begin{blackboard}[$\ell_1$ 近端算子闭合解的推导]
+
+标量情形（$n=1$，$g(x) = \lambda|x|$）：
+\[
+\min_x \;\; \lambda|x| + \frac{1}{2\alpha}(x - z)^2
+\]
+
+$\lambda|x|$ 在 $x=0$ 处不可微，用\textbf{次梯度最优性条件}（$0 \in \partial F(x)$）：
+\[
+\frac{x - z}{\alpha} + \lambda \cdot \partial|x| \ni 0
+\]
+
+分三种情况讨论：
+
+\begin{enumerate}
+    \item \textbf{若 $x > 0$}：$\partial|x| = \{1\}$，条件变为 $\frac{x-z}{\alpha} + \lambda = 0$，解得 $x = z - \alpha\lambda$，要求 $z > \alpha\lambda$。
+    \item \textbf{若 $x < 0$}：$\partial|x| = \{-1\}$，条件变为 $\frac{x-z}{\alpha} - \lambda = 0$，解得 $x = z + \alpha\lambda$，要求 $z < -\alpha\lambda$。
+    \item \textbf{若 $x = 0$}：$\partial|x| = [-1,1]$，条件为 $\frac{-z}{\alpha} \in [-\lambda, \lambda]$，即 $|z| \leq \alpha\lambda$。
+\end{enumerate}
+
+三种情况合并，得\textbf{软阈值公式}（无需任何迭代）：
+\[
+\operatorname{prox}_{\alpha\lambda|\cdot|}(z) = \operatorname{sign}(z)\cdot\max(|z| - \alpha\lambda,\; 0)
+\]
+
+\textbf{向量推广}：$g(x) = \lambda\|x\|_1 = \sum_i\lambda|x_i|$ 各分量独立，对每维用上式，$O(n)$ 完成。
+
+\textbf{为什么 $\ell_1$ 产生精确零而 $\ell_2$ 不能？}
+
+对 $g(x) = \lambda x^2$（$\ell_2$），近端算子为 $\operatorname{prox}(z) = \frac{z}{1+2\alpha\lambda}$——对任意 $z \neq 0$ 输出均非零，只是缩小，永远无法置零。$\ell_1$ 的"死区" $|z| \leq \alpha\lambda$ 使得该区间内的分量被\textbf{精确拉到零}，这是稀疏性的几何根源。
+
+\end{blackboard}
+
+\begin{blackboard}[当近端算子没有闭合解时：ADMM]
+
+$g$ 结构复杂时，近端算子本身也需要迭代，近端梯度法优势消失：
+
+\begin{itemize}
+    \item $g(x) = \log(1 + e^x)$（logistic 损失）：$\operatorname{prox}$ 无闭合解
+    \item $g(x) = \|Ax\|_1$，$A$ 非对角：各分量被 $A$ 耦合，不可分离
+    \item 一般凸集的指示函数（如 $X \succeq 0$ 且 $\mathcal{A}(X) = b$）：投影无公式
+\end{itemize}
+
+\textbf{解法：ADMM（交替方向乘子法）}——引入辅助变量把 $f$ 和 $g$ 拆开：
+\[
+\min_{x,\, y} \;\; f(x) + g(y) \quad \text{s.t.} \quad x = y
+\]
+
+三步交替更新（$\rho > 0$ 为惩罚参数）：
+\begin{align*}
+x^{(t+1)} &= \arg\min_x \;\; f(x) + \frac{\rho}{2}\|x - y^{(t)} + u^{(t)}\|^2 \quad \text{（只含 $f$）}\\
+y^{(t+1)} &= \operatorname{prox}_{\frac{1}{\rho}g}\!\left(x^{(t+1)} + u^{(t)}\right) \quad \text{（只含 $g$，用近端算子）}\\
+u^{(t+1)} &= u^{(t)} + x^{(t+1)} - y^{(t+1)} \quad \text{（对偶变量更新，$O(n)$）}
+\end{align*}
+
+只要 $f$ 的子问题和 $g$ 的近端算子各自易于求解，整体就高效。
+
+\textbf{具体例子：LASSO 的 ADMM 分解}
+
+原问题 $\min_x \|Ax-b\|^2 + \lambda\|x\|_1$，令 $y = x$：
+
+\begin{itemize}
+    \item \textbf{$x$-子问题}：$\min_x \|Ax-b\|^2 + \frac{\rho}{2}\|x - y^{(t)} + u^{(t)}\|^2$
+
+    这是\textbf{岭回归}，闭合解 $x = (2A^\top A + \rho I)^{-1}(2A^\top b + \rho(y^{(t)} - u^{(t)}))$。
+
+    矩阵 $(2A^\top A + \rho I)$ \textbf{预先分解一次}（Cholesky，$O(n^3)$），之后每步只需回代 $O(n^2)$。
+
+    \item \textbf{$y$-子问题}：$\min_y \lambda\|y\|_1 + \frac{\rho}{2}\|y - (x^{(t+1)} + u^{(t)})\|^2$
+
+    这是 $\ell_1$ 的近端算子，直接\textbf{软阈值} $O(n)$：$y_i = \operatorname{sign}(v_i)\max(|v_i| - \lambda/\rho,\, 0)$，其中 $v = x^{(t+1)} + u^{(t)}$。
+
+    \item \textbf{$u$-更新}：$u \leftarrow u + x - y$，$O(n)$。
+\end{itemize}
+
+每次迭代代价：矩阵向量乘 $O(mn)$（利用预分解）+ 软阈值 $O(n)$。与直接近端梯度法（每步也需 $O(mn)$ 计算 $A^\top(Ax-b)$）代价相当，但 ADMM 把"难的耦合"藏进了预分解，适合 $A$ 结构特殊（稀疏、Toeplitz 等）的情形。
+
+\end{blackboard}
+
+\begin{blackboard}[收敛率分析]
+
+\begin{theorem}[近端梯度法收敛率]
+$f$ 是 $L$-光滑凸函数，$g$ 是凸函数，步长 $\alpha = 1/L$，则：
+\[
+f(x^{(t)}) + g(x^{(t)}) - (f^* + g^*) \leq \frac{L\|x^{(0)} - x^*\|^2}{2t} = O\!\left(\frac{1}{t}\right)
+\]
+\end{theorem}
+
+与普通梯度下降（只有 $f$，$g=0$）\textbf{完全相同的 $O(1/t)$ 收敛率}，但处理了不可微项。
+
+\textbf{加速版（FISTA，Beck \& Teboulle 2009）}：加入动量（Nesterov 加速）：
+\[
+y^{(t)} = x^{(t)} + \frac{t-1}{t+2}\bigl(x^{(t)} - x^{(t-1)}\bigr)
+\]
+\[
+x^{(t+1)} = \operatorname{prox}_{\frac{1}{L}g}\!\left(y^{(t)} - \frac{1}{L}\nabla f(y^{(t)})\right)
+\]
+
+收敛率提升到 $O(1/t^2)$，是一阶方法的理论最优（在凸 + $L$-光滑条件下）。
+
+\begin{center}
+\begin{tabular}{c|c|c}
+算法 & 收敛率 & 每步代价 \\
+\hline
+梯度下降（$g=0$） & $O(1/t)$ & $O(n)$ 梯度 \\
+近端梯度法（PGM） & $O(1/t)$ & $O(n)$ 梯度 + $\operatorname{prox}$ \\
+FISTA & $O(1/t^2)$ & $O(n)$ 梯度 + $\operatorname{prox}$（同 PGM） \\
+\end{tabular}
+\end{center}
+
+动量带来 $O(1/t^2)$ 而每步代价与 PGM 完全相同——免费的加速！
+
+\end{blackboard}
+
+\begin{blackboard}[三个具体应用]
+
+\textbf{1. LASSO（稀疏回归）}
+\[
+\min_x \; \underbrace{\|Ax - b\|^2}_{f,\ \text{光滑}} + \underbrace{\lambda\|x\|_1}_{g,\ \text{不可微}}
+\]
+$\nabla f(x) = 2A^\top(Ax - b)$，近端算子为软阈值。每步：梯度步 + 软阈值。
+
+$\ell_1$ 惩罚把小系数压到\textbf{精确的零}（而不是趋近零），天然产生稀疏解。这是压缩感知、基因选择的核心算法。
+
+\vspace{0.5em}
+\textbf{2. 矩阵补全（Netflix 问题）}
+\[
+\min_X \; \underbrace{\sum_{(i,j)\in\Omega}(X_{ij} - M_{ij})^2}_{f} + \underbrace{\lambda\|X\|_*}_{g}
+\]
+近端算子为奇异值软阈值（SVT）。每步：梯度步（仅在观测位置计算残差）+ SVT（压低矩阵秩）。
+
+\vspace{0.5em}
+\textbf{3. 图像去噪（Total Variation）}
+\[
+\min_x \; \underbrace{\|x - b\|^2}_{f} + \underbrace{\lambda\|\nabla x\|_1}_{g}
+\]
+$g$ 是图像梯度的 $\ell_1$ 范数，惩罚不连续性但容忍边缘跳变。近端算子有闭合形式（Chambolle 算法），能\textbf{保留边缘、去除噪声}。
+
+\end{blackboard}
+
+\begin{insight}[近端梯度法的核心思想]
+
+近端梯度法的精髓在于\textbf{分而治之}：
+
+\begin{itemize}
+    \item 光滑部分 $f$：用梯度（一阶信息）处理——廉价、可并行
+    \item 不可微部分 $g$：用近端算子精确处理——利用 $g$ 的特殊结构
+\end{itemize}
+
+只要能高效计算 $\operatorname{prox}_g$，就能处理任意的 $f + g$ 形式。
+
+\textbf{近端算子 vs. 投影的关系}：投影梯度下降是近端梯度法当 $g = \mathbf{1}_C$ 时的特例；核范数软阈值是矩阵版本的"投影"到低秩约束的松弛。三个例子本质上都在做同一件事：把"走了一步梯度"的中间点拉回到满足某种结构的地方。
+
+\end{insight}
+
+\begin{keypoint}[本节小结：“凸优化是简单的”的四层含义]
+
+\begin{enumerate}
+    \item \textbf{局部即全局}：任何下降方法都不会被局部极小骗住。
+    \item \textbf{可验证}：一阶条件既必要又充分；梯度范数、对偶间隙给出可计算的误差上界。
+    \item \textbf{可分离}：不在集合内的点有超平面证书；对凸函数，一次梯度就能排除半个空间。
+    \item \textbf{可多项式求解}：分离 oracle $+$ 椭球法 $\Rightarrow$ 多项式时间（分离 $\iff$ 优化）。
+\end{enumerate}
+
+\textbf{但}：凸$\neq$自动简单（余正规划）；多项式$\neq$快（椭球法）。实际中怎么解 LP 和一般凸问题？
+\textbf{$\Rightarrow$ 下一节：单纯形法（沿顶点走）与内点法（从内部穿过去）。}
+
+\end{keypoint}
+
+
+%==== 习题（2027 第1讲）====
+\subsection{习题}
+\label{l1:exercises}
+
+\begin{exercise}[基本性质与结论边界]
+\label{l1:exercise-properties}
+分别判断 $f_1(x)=x^4$、$f_2(x)=e^x$、$f_3(x)=x^2/2$ 在整个实线上是否凸、严格凸、强凸、全局光滑，以及是否存在最优点。再说明：把定义域限制为 $[-1,1]$ 后，哪些光滑性结论发生改变？不要用“图像像碗”代替导数或定义证明。
+\end{exercise}
+
+\begin{exercise}[梯度下降的谱与稳定性]
+\label{l1:exercise-spectrum}
+令 $f(x)=\tfrac12(2x_1^2+8x_2^2)$，$x_0=(1,1)^\top$。求保证所有初始化收敛的固定步长区间、最坏方向最优固定步长和相应收缩因子。计算该最优步长下 $x_t$ 与 $f(x_t)$。在边界步长 $\eta=1/4$ 时，为什么目标不一定收敛到0？
+\end{exercise}
+
+\begin{exercise}[重新组织收敛证明]
+\label{l1:exercise-proof}
+对 $L$-光滑凸函数，在 $\eta=1/L$ 下证明
+\[
+ 2\eta(f(x_{t+1})-f^*)\leq
+ \norm{x_t-x^*}^2-\norm{x_{t+1}-x^*}^2.
+\]
+据此证明本节凸函数 $O(1/T)$ 收敛定理，并指出若删去凸性，证明的哪一步失效。若只保留光滑性与 $f\geq f_{\inf}$，用一步下降式证明最小梯度平方的 $O(1/T)$ 界。
+\end{exercise}
+
+\begin{exercise}[回溯线搜索的手算]
+\label{l1:exercise-armijo}
+对 $f(x)=5x^2$，从 $x_0=1$ 沿负梯度方向搜索。取 $c=1/4$、$\beta=1/2$、$\alpha_0=1$。求精确的 Armijo 可接受步长区间，并列出回溯第一次接受的步长及新点。说明 $\alpha$ 是沿方向的系数，不能再额外乘一次梯度范数。
+\end{exercise}
+
+\begin{exercise}[Newton 法与方向修正]
+\label{l1:exercise-newton}
+对 $h(x)=x^4/4-x^2/2$，求全部驻点及其类型。在 $x=0.1$ 处，分别计算原始 Newton 方向与使用 $h''(x)+2$ 的修正方向，并验证哪一个是下降方向。讨论为什么“Newton 步长足够小就一定下降”不是正确命题。
+\end{exercise}
+
+\begin{exercise}[初始化保留的零空间]
+\label{l1:exercise-nullspace}
+令 $A=(1\ \ 1)$、$b=1$，初始点为 $x_0=(2,0)^\top$。求普通梯度下降的极限，并比较它与零初始化的极限。再从0出发，取 $P=\diag(1,4)$，求预条件梯度下降的极限与稳定步长区间。解释三个解各自在什么集合、什么距离意义下被选中。
+\end{exercise}
+
+\begin{exercise}[选读：正则化极限与早停滤波]
+\label{l1:exercise-filters}
+设 $A=U_r\Sigma_rV_r^\top$。写出岭回归解 $x_\lambda$ 的奇异向量展开，并证明 $\lambda\downarrow0$ 时它趋向 $A^\dagger b$。再写出零初始化梯度下降的 $x_T$，比较岭回归与有限步迭代对小奇异值方向的权重。说明“都抑制小奇异值方向”为什么不意味着二者对所有谱值存在同一个精确等价参数。
+\end{exercise}
+
+\subsection{习题解答要点}
+\begingroup\sloppy
+\label{l1:solutions}
+
+\paragraph{习题\ref{l1:exercise-properties}.}
+$x^4$ 凸且严格凸，有唯一最优点0；因 $f''(0)=0$ 而不强凸，因 $f''$ 无界而不全局光滑。$e^x$ 凸且严格凸，无有限最优点；二阶导的下确界为0、上确界无穷，所以既不在实线上强凸，也不全局光滑。$x^2/2$ 是1-强凸、1-光滑，唯一最优点0。在 $[-1,1]$ 上，前两者分别可取光滑常数12和 $e$；$e^x$ 还可取强凸常数 $e^{-1}$，最优点成为边界 $-1$。边界最优点不要求导数为零。
+
+\paragraph{习题\ref{l1:exercise-spectrum}.}
+稳定区间为 $0<\eta<1/4$，最优固定步长为 $2/(2+8)=1/5$，误差因子为 $3/5$。因此 $x_t=((3/5)^t,(-3/5)^t)^\top$，$f(x_t)=5(9/25)^t$。当 $\eta=1/4$，第二坐标的因子是 $-1$，非零初始分量永久振荡；它贡献的目标值始终为4。稳定结论必须明确是对全部初始化还是某个特殊初始化。
+
+\paragraph{习题\ref{l1:exercise-proof}.}
+将凸性上界 $f(x_t)-f^*\leq g_t^\top(x_t-x^*)$ 与下降引理合并，再展开距离平方，即得题设式。求和后利用函数值单调性得到末次迭代的界。没有凸性时，梯度内积不再控制全局目标差，但仍有
+\[
+ \frac1T\sum_{t=0}^{T-1}\norm{\nabla f(x_t)}^2
+ \leq\frac{2L(f(x_0)-f_{\inf})}{T},
+\]
+从而最小梯度平方不超过同一上界。它是驻点保证，不是全局最优保证。
+
+\paragraph{习题\ref{l1:exercise-armijo}.}
+方向为 $d_0=-10$。条件 $5(1-10\alpha)^2\leq5-25\alpha$ 等价于 $0<\alpha\leq3/20$。回溯依次试探 $1,1/2,1/4,1/8$，在 $1/8$ 接受；新点为 $1-10/8=-1/4$。该点越过最优点，但目标仍充分下降。
+
+\paragraph{习题\ref{l1:exercise-newton}.}
+驻点为 $0,\pm1$；0是严格局部极大，$\pm1$ 是全局极小。原始方向 $-(-0.099)/(-0.97)\approx-0.1021$，与梯度内积为正。修正曲率为1.03，方向为 $0.099/1.03\approx0.0961$，与梯度内积为负。只有先获得下降方向，充分小正步长才有下降保证。
+
+\paragraph{习题\ref{l1:exercise-nullspace}.}
+$A^\dagger b=(1/2,1/2)^\top$，$x_0$ 的零空间投影为 $(1,-1)^\top$，故第一种极限为 $(3/2,-1/2)^\top$。零初始化的极限是 $(1/2,1/2)^\top$。预条件极限为 $(1/5,4/5)^\top$，因为 $APA^\top=5$，稳定步长为 $0<\eta<2/5$。前两者是在解直线上距离各自初始点最近的 Euclidean 解；第三个是零初始化下最小化 $x_1^2+x_2^2/4$ 的解。
+
+\paragraph{习题\ref{l1:exercise-filters}.}
+两种展开分别为
+\[
+ x_\lambda=\sum_{i=1}^r\frac{\sigma_i}{\sigma_i^2+\lambda}
+                 (u_i^\top b)v_i,
+\qquad
+ x_T=\sum_{i=1}^r
+ \frac{1-(1-\eta\sigma_i^2)^T}{\sigma_i}(u_i^\top b)v_i.
+\]
+在稳定步长下，两者分别令 $\lambda\downarrow0$ 与 $T\to\infty$，都得到伪逆解。若还取 $\eta\leq1/\norm A_2^2$，有限步滤波因子处于 $[0,1]$，便于直接比较小谱方向的抑制。岭回归的滤波形状是有理函数，早停对应迭代多项式；一个标量参数一般不能使它们同时匹配多个不同奇异值。\endgroup

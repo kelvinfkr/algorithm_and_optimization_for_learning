@@ -6,6 +6,7 @@
 
 | 讲次 | 讲义 | 理论 / 实验学时 | 主要内容 |
 |---|---|---:|---|
+| 0 | [第一课：优化的难与易](lecture00_first_class/)（[精简版](lecture00_first_class/first_class_short.pdf) / [完整版](lecture00_first_class/first_class_full.pdf)） | — | 课程总述与考核；图灵机、P/NP、算法思想；凸性、单纯形与内点；Lagrange、KKT、对偶间隙 |
 | 1 | [凸优化与下降方法](lecture01_convex.pdf) | 4 / 0 | 凸性、光滑性、GD 证明、二次谱、阻尼 Newton、预条件与最小范数解 |
 | 2 | [对偶、KKT 与约束优化](lecture02_kkt.pdf) | 3 / 0 | 弱/强对偶、Slater、LICQ、KKT 必要/充分性、活跃集、影子价格、投影/近端、增广 Lagrangian |
 | 3 | [随机优化、动量与非凸收敛](lecture03_stochastic.pdf) | 2 / 1 | 条件无偏性、精确随机递推、均值/均方稳定、SGD 驻点界、Heavy Ball、batch 缩放 |

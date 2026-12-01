@@ -1,0 +1,1388 @@
+%========================================
+\section{Lagrange 乘子法与 KKT 条件}
+%========================================
+
+\begin{insight}[约束把“梯度为零”换成了“力的平衡”]
+无约束问题的一阶条件是 $\nabla f(x^*)=0$。一旦加上约束，最优点往往落在边界上，此时 $\nabla f(x^*)\neq 0$ 很正常——目标还想往下走，只是被约束“顶住”了。
+
+\textbf{本节的主线}：把约束看成墙，把乘子看成墙对小球的\textbf{支撑力}。最优性 = 目标的“拉力”与所有墙的“支撑力”平衡：
+\[
+\nabla f(x^*) + \sum_i \lambda_i^* \nabla g_i(x^*) + \sum_j \nu_j^* \nabla h_j(x^*) = 0 .
+\]
+墙只能推、不能拉，所以不等式乘子 $\lambda_i\ge 0$；不接触的墙不出力，所以 $\lambda_i g_i(x^*)=0$。KKT 条件就是这两句话的数学化。
+\end{insight}
+
+\subsection{等式约束：梯度平行}
+
+\begin{blackboard}[问题与几何]
+考虑
+\[
+\min_{x\in\mathbb{R}^n} f(x)\quad \text{s.t.}\quad h(x)=0 .
+\]
+设 $x^*$ 是局部极小点。在 $x^*$ 处沿约束曲面移动，方向 $d$ 必须满足 $\nabla h(x^*)^T d = 0$（切方向）。若 $\nabla f(x^*)^T d \ne 0$，沿 $\pm d$ 之一就能下降而仍（一阶地）保持可行，矛盾。因此
+\[
+\nabla f(x^*) \perp \{d:\nabla h(x^*)^Td=0\}
+\quad\Longrightarrow\quad
+\nabla f(x^*) = -\nu^*\,\nabla h(x^*) .
+\]
+\textbf{几何语言}：在最优点，$f$ 的等高线与约束曲线\textbf{相切}，两个梯度\textbf{平行}。
+\end{blackboard}
+
+\begin{center}
+\begin{tikzpicture}[scale=1.25]
+  % contours of x1^2+x2^2
+  \foreach \r/\c in {0.4/20,0.707/35,1.0/25,1.3/15}{
+    \draw[myblue!\c!black!40, thick] (0,0) circle (\r);
+  }
+  \draw[myblue, very thick] (0,0) circle (0.7071);
+  \draw[->] (-1.8,0) -- (2.0,0) node[right] {$x_1$};
+  \draw[->] (0,-1.6) -- (0,2.0) node[above] {$x_2$};
+  % constraint line x1+x2=1
+  \draw[myred, very thick] (-0.6,1.6) -- (1.6,-0.6) node[below right] {$h(x)=x_1+x_2-1=0$};
+  \fill[black] (0.5,0.5) circle (1.6pt);
+  \node[below left] at (0.5,0.5) {$x^*$};
+  % gradients
+  \draw[-{Stealth[length=3mm]}, mygreen!70!black, very thick] (0.5,0.5) -- (1.1,1.1) node[above right] {$\nabla f(x^*)=(1,1)$};
+  \draw[-{Stealth[length=3mm]}, myorange, very thick] (0.5,0.5) -- (0.85,0.85);
+  \node[myorange, right] at (0.88,0.62) {$\nabla h(x^*)$};
+  \node[align=left, font=\small] at (-1.0,-1.35) {蓝色圆：$f=x_1^2+x_2^2$ 的等高线};
+\end{tikzpicture}
+\end{center}
+
+\begin{example}[离原点最近的直线上的点]
+$\min x_1^2+x_2^2$ s.t. $x_1+x_2=1$。写 Lagrangian
+\[
+L(x,\nu)=x_1^2+x_2^2+\nu(x_1+x_2-1).
+\]
+$\partial_{x_1}L=2x_1+\nu=0$，$\partial_{x_2}L=2x_2+\nu=0$，代入约束得 $\nu^*=-1$，$x^*=(1/2,1/2)$，$f^*=1/2$。
+
+\textbf{乘子的含义}：若把右端 1 换成 $1+\epsilon$，最优值变为 $(1+\epsilon)^2/2$，导数为 $1 = -\nu^*$。乘子就是\textbf{约束右端的边际价格}——这句话会在 \S\ref{sec:shadow} 变成一般定理。
+\end{example}
+
+\begin{blackboard}[多个等式约束与正则性]
+对 $h:\mathbb{R}^n\to\mathbb{R}^p$，若 $\nabla h_1(x^*),\dots,\nabla h_p(x^*)$ 线性无关（\textbf{LICQ}），则存在唯一的 $\nu^*\in\mathbb{R}^p$ 使
+\[
+\nabla f(x^*) + \sum_{j=1}^p \nu_j^*\nabla h_j(x^*) = 0 .
+\]
+等价地：$(x^*,\nu^*)$ 是 $L(x,\nu)=f(x)+\nu^Th(x)$ 的\textbf{驻点}——$\nabla_x L=0$ 给出梯度平衡，$\nabla_\nu L=0$ 恰好是约束本身。
+
+\textbf{这就是 Lagrange 的魔法}：把 $n$ 维带 $p$ 个约束的问题，变成 $n+p$ 维无约束的驻点问题。代价是：驻点是\textbf{鞍点}而非极小点（对 $x$ 往下、对 $\nu$ 不定），所以不能直接对 $L$ 做梯度下降——这个“坑”会在 \S\ref{sec:primal-dual} 重新出现。
+\end{blackboard}
+
+\subsection{不等式约束：乘子为什么必须非负}
+
+\begin{blackboard}[一个不等式约束的两种情形]
+考虑 $\min f(x)$ s.t. $g(x)\le 0$。在最优点 $x^*$：
+
+\textbf{情形 1：约束不活跃} $g(x^*)<0$。$x^*$ 是可行域的内点，局部看约束不存在，于是 $\nabla f(x^*)=0$，取 $\lambda^*=0$。
+
+\textbf{情形 2：约束活跃} $g(x^*)=0$。小球贴在墙上。可行方向是 $\nabla g(x^*)^Td\le 0$（往墙里走）。最优要求所有可行方向都不下降：
+\[
+\nabla g(x^*)^Td\le 0\ \Longrightarrow\ \nabla f(x^*)^Td\ge 0 .
+\]
+由 Farkas 引理（一维情形一眼可见），这等价于 $-\nabla f(x^*) = \lambda^*\nabla g(x^*)$ 且 \fcolorbox{myred}{white}{$\lambda^*\ge 0$}。
+
+\textbf{符号的直觉}：$-\nabla f$ 是“目标想去的方向”，它必须指向墙外（$\nabla g$ 方向）——否则往墙里走就能下降。若 $\lambda^*<0$，意味着 $-\nabla f$ 指向可行域内部，那就还能往里走，$x^*$ 就不是最优。
+\end{blackboard}
+
+\begin{center}
+\begin{tikzpicture}[scale=1.05]
+  % left: inactive
+  \begin{scope}
+    \fill[mygreen!12] (0,0) circle (1.5);
+    \draw[mygreen!60!black, thick] (0,0) circle (1.5);
+    \node at (0,-1.85) {不活跃：$\nabla f(x^*)=0,\ \lambda^*=0$};
+    \foreach \r in {0.25,0.5,0.75}{\draw[myblue!60] (0.3,0.2) circle (\r);}
+    \fill (0.3,0.2) circle (1.6pt) node[above right] {$x^*$};
+    \node[mygreen!50!black] at (-0.9,0.9) {$g\le 0$};
+  \end{scope}
+  % right: active
+  \begin{scope}[xshift=6.2cm]
+    \fill[mygreen!12] (0,0) circle (1.5);
+    \draw[mygreen!60!black, thick] (0,0) circle (1.5);
+    \foreach \r in {0.4,0.8,1.2}{\draw[myblue!60] (2.4,1.4) circle (\r);}
+    \fill (2.4,1.4) circle (1.4pt) node[right] {\small 无约束极小};
+    \coordinate (P) at (1.2955,0.7561);
+    \fill (P) circle (1.6pt);
+    \node[below left] at (P) {$x^*$};
+    \draw[-{Stealth}, myorange, very thick] (P) -- ++(0.69,0.40) node[right] {$\nabla g$};
+    \draw[-{Stealth}, mygreen!60!black, very thick] (P) -- ++(-0.6,-0.35) node[below] {$\nabla f$};
+    \node at (0.4,-1.85) {活跃：$-\nabla f=\lambda^*\nabla g,\ \lambda^*>0$};
+    \node[mygreen!50!black] at (-0.6,0.2) {$g\le 0$};
+  \end{scope}
+\end{tikzpicture}
+\end{center}
+
+\begin{keypoint}[两种情形合并成一句话]
+两种情形都可以写成
+\[
+\nabla f(x^*)+\lambda^*\nabla g(x^*)=0,\qquad \lambda^*\ge 0,\qquad \lambda^*g(x^*)=0 .
+\]
+最后一个式子叫\textbf{互补松弛}：要么约束活跃（$g=0$），要么乘子为零（$\lambda=0$）。注意可以\emph{两者同时为零}（“活跃但不出力”），后面的预算例子在 $b=3$ 处就会出现这种退化情形。
+\end{keypoint}
+
+\subsection{KKT 条件：四组条件}
+
+\begin{blackboard}[一般问题与 KKT 条件]
+\[
+\min_x f(x)\quad\text{s.t.}\quad g_i(x)\le 0\ (i=1..m),\qquad h_j(x)=0\ (j=1..p).
+\]
+Lagrangian：$L(x,\lambda,\nu)=f(x)+\sum_i\lambda_ig_i(x)+\sum_j\nu_jh_j(x)$。
+
+\begin{definition}[KKT 条件]
+$(x^*,\lambda^*,\nu^*)$ 满足 KKT 条件，若
+\begin{enumerate}[label=(\arabic*)]
+\item \textbf{原始可行}：$g_i(x^*)\le 0,\ h_j(x^*)=0$；
+\item \textbf{对偶可行}：$\lambda_i^*\ge 0$；
+\item \textbf{互补松弛}：$\lambda_i^*g_i(x^*)=0,\ \forall i$；
+\item \textbf{驻点（平衡）}：$\nabla f(x^*)+\sum_i\lambda_i^*\nabla g_i(x^*)+\sum_j\nu_j^*\nabla h_j(x^*)=0$。
+\end{enumerate}
+\end{definition}
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+条件 & 物理图像 & 缺了它会怎样 \\
+\midrule
+原始可行 & 小球在房间里 & 解可能根本不合法 \\
+对偶可行 & 墙只能推不能拉 & 会把“能继续下降”的点当最优 \\
+互补松弛 & 不接触的墙不出力 & 非活跃约束会凭空改变平衡 \\
+驻点 & 合力为零 & 还存在下降方向 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{常见错误}：只写驻点方程 $\nabla_xL=0$ 就解。KKT 是\textbf{方程 + 不等式}的混合系统，不等式部分（可行、非负、互补）往往才是难点——它决定了“哪些约束活跃”这一组合选择。
+\end{blackboard}
+
+\begin{theorem}[KKT 的适用范围]
+\label{thm:kkt-scope}
+\begin{enumerate}[label=(\alph*)]
+\item \textbf{必要性（一般问题）}：若 $x^*$ 是局部极小，且在 $x^*$ 处满足某个\emph{约束资格}（如 LICQ：活跃约束梯度线性无关），则存在乘子使 KKT 成立。
+\item \textbf{充分性（凸问题）}：若 $f,g_i$ 凸、$h_j$ 仿射，则任意 KKT 点都是\textbf{全局}最优。
+\item \textbf{充要（凸 + Slater）}：若问题凸且存在严格可行点，则 $x^*$ 最优 $\iff$ 存在乘子使 KKT 成立。
+\end{enumerate}
+\end{theorem}
+
+\textbf{(b) 的证明}（三行，值得背下来）：对任意可行 $x$，由 $L(\cdot,\lambda^*,\nu^*)$ 凸且 $\nabla_xL(x^*)=0$，
+\[
+f(x)\ \ge\ f(x)+\underbrace{\textstyle\sum\lambda_i^*g_i(x)}_{\le 0}+\underbrace{\textstyle\sum\nu_j^*h_j(x)}_{=0}
+= L(x,\lambda^*,\nu^*)\ \ge\ L(x^*,\lambda^*,\nu^*)= f(x^*),
+\]
+最后一个等号用了互补松弛与 $h(x^*)=0$。\hfill$\square$
+
+\begin{example}[约束资格失败：KKT 不必成立]
+$\min x$ s.t. $x^2\le 0$。唯一可行点 $x^*=0$，显然最优。但 $\nabla f=1$，$\nabla g(0)=0$，平衡方程 $1+\lambda\cdot 0=0$ \textbf{无解}。原因：可行集只有一个点，没有内部，“墙的法向”退化。Slater 条件失败（不存在 $x^2<0$ 的点）。
+
+\textbf{教训}：KKT 是“好问题”的最优性语言，但“好”需要约束资格来保证。
+\end{example}
+
+\begin{example}[KKT 点不一定是极小（非凸）]
+$\min -x^2$ s.t. $-1\le x\le 1$。$x=0$ 满足 KKT（$\nabla f=0$，乘子全为 0），但它是\textbf{极大点}；真正的最优在 $x=\pm1$。非凸时 KKT 只是必要条件，还要看二阶条件。
+\end{example}
+
+\subsection{约束资格与 KKT 的必要性 $\bigstar$}
+
+\begin{blackboard}[线性无关约束资格（LICQ）]
+\begin{definition}[LICQ]
+在可行点 $x^*$，记活跃集 $\mathcal I(x^*)=\{i:g_i(x^*)=0\}$。若向量组
+\[
+\{\nabla g_i(x^*):i\in\mathcal I(x^*)\}\ \cup\ \{\nabla h_j(x^*):j=1,\ldots,p\}
+\]
+线性无关，则称 LICQ 在 $x^*$ 成立。注意只放\textbf{活跃}不等式。
+\end{definition}
+
+\begin{theorem}[非凸局部最优的 KKT 必要条件]
+设 $f,g_i,h_j$ 在 $x^*$ 邻域连续可微，$x^*$ 为局部极小且 LICQ 成立，则存在满足 KKT 条件的乘子，且\textbf{乘子唯一}。该定理不要求凸性，也不保证任何 KKT 点是局部或全局极小。
+\end{theorem}
+\end{blackboard}
+
+\begin{blackboard}[必要性的证明思路 $\bigstar$]
+考虑线性化可行方向 $d$：$\nabla h_j(x^*)^Td=0$，$\nabla g_i(x^*)^Td\le0$（$i$ 活跃）。
+\begin{enumerate}
+\item 若同时 $\nabla f(x^*)^Td<0$，LICQ 允许找方向 $d_0$ 使所有等式一阶变化为 $0$、所有活跃不等式一阶变化为 $-1$；对小 $\epsilon>0$，$d+\epsilon d_0$ 仍下降且严格进入活跃不等式内部。
+\item 等式 Jacobian 满秩，隐函数定理给出以该方向为切向量的等式可行曲线；足够短的一段就是\textbf{可行下降路径}，与局部最优矛盾。
+\item 因此不存在线性化下降方向。由 \textbf{Farkas 择一定理}，这等价于 $-\nabla f(x^*)$ 属于“活跃约束梯度的非负锥 + 等式梯度张成的子空间”——这正是驻点条件中的 $\lambda\ge0$ 与自由 $\nu$。非活跃乘子置 $0$ 即得互补松弛。
+\item 唯一性：两组乘子的驻点方程相减，LICQ 迫使差为零。
+\end{enumerate}
+\end{blackboard}
+
+\begin{example}[LICQ 失败：有最优解但没有 KKT 乘子——完整算出对偶]
+回到 $\min_x x$ s.t. $x^2\le0$。当 $\lambda>0$，
+\[
+q(\lambda)=\inf_x(x+\lambda x^2)=-\frac{1}{4\lambda};\qquad q(0)=-\infty .
+\]
+故 $d^*=\sup_{\lambda\ge0}q(\lambda)=0=p^*$，但对偶最优只在 $\lambda\to\infty$ 时逼近，\textbf{没有有限最优乘子}。三件事同时成立且不矛盾：强对偶成立、Slater 不成立、KKT 乘子不存在。
+
+若把同一可行集写成等式 $h(x)=x=0$，驻点条件 $1+\nu=0$ 给出 $\nu=-1$。\textbf{改变约束表示修复了导数退化，可行集没变。}
+\end{example}
+
+\begin{example}[LICQ 失败但 KKT 仍成立：乘子不唯一]
+$\min_x\tfrac12(x-1)^2$ s.t. $x\le0,\ 2x\le0$。最优点 $0$ 处两条活跃梯度线性相关（LICQ 失败），但严格可行点 $x=-1$ 存在（Slater 成立）。KKT 乘子满足 $\lambda_1+2\lambda_2=1,\ \lambda\ge0$，有无穷多组。
+
+\textbf{对比}：Slater 关注凸对偶与乘子\emph{存在}；LICQ 还排除了活跃约束冗余并保证乘子\emph{唯一}。二者不是同一个条件。
+\end{example}
+
+\begin{blackboard}[二阶条件：KKT 之后还要看曲率]
+对仅含等式的二阶可微问题，在 LICQ 与 KKT 成立时：
+\begin{itemize}
+\item \textbf{必要}：Lagrangian Hessian $\nabla_{xx}^2L(x^*,\nu^*)$ 在切空间 $\{d:J_h(x^*)d=0\}$ 上半正定；
+\item \textbf{充分}：在所有非零切向量上正定 $\Rightarrow$ 严格局部极小。
+\end{itemize}
+带不等式时要用\textbf{临界锥}代替切空间；不能拿整个空间上的 Hessian 正定来替代约束二阶分析。例如 $\min_{-1\le x\le1}-x^2$ 的 KKT 点 $x=0$ 处 $\nabla^2L=-2<0$，二阶条件立刻排除了它。
+\end{blackboard}
+
+\begin{keypoint}[用 KKT 前先辨认问题属于哪一类]
+\begin{itemize}
+\item \textbf{凸目标 + 凸不等式 + 仿射等式}：满足 KKT 即全局最优证书；要保证最优点一定有乘子，检查 Slater。
+\item \textbf{一般非凸}：局部最优在 LICQ 等约束资格下必满足 KKT；找到 KKT 点后仍需二阶条件或问题结构判断性质。
+\item \textbf{退化约束}：最优点可能没有有限乘子，先检查约束表示与资格条件。
+\end{itemize}
+\end{keypoint}
+
+\subsection{完整例题：预算约束下的投影}
+
+\begin{blackboard}[问题]
+\[
+\min_{x_1,x_2}\ \tfrac12\big[(x_1-2)^2+(x_2-1)^2\big]\quad\text{s.t.}\quad x_1+x_2\le b,\ \ x_1\ge 0,\ x_2\ge 0 .
+\]
+即把点 $z=(2,1)$ 投影到“非负且总预算不超过 $b$”的集合。乘子：预算 $\lambda\ge 0$，非负约束 $-x_i\le 0$ 对应 $\alpha_i\ge 0$。
+\[
+L=\tfrac12\|x-z\|^2+\lambda(x_1+x_2-b)-\alpha_1x_1-\alpha_2x_2 .
+\]
+驻点：$x_1-2+\lambda-\alpha_1=0,\quad x_2-1+\lambda-\alpha_2=0$。
+\end{blackboard}
+
+\begin{blackboard}[解法：猜活跃集 → 解方程 → 回代核验]
+取 $b=2$。
+\begin{enumerate}
+\item \textbf{猜}：无约束解 $(2,1)$ 违反预算，猜预算活跃、两坐标为正 $\Rightarrow \alpha_1=\alpha_2=0$。
+\item \textbf{解}：$x_1=2-\lambda,\ x_2=1-\lambda$，代入 $x_1+x_2=2$ 得 $\lambda^*=1/2$，$x^*=(3/2,1/2)$。
+\item \textbf{验}：$x^*>0$ ✓，$\lambda^*\ge 0$ ✓，互补松弛 ✓。问题凸 $\Rightarrow$ 全局最优，$f^*=1/4$。
+\end{enumerate}
+若核验失败（比如解出的 $x_2<0$），就换一个活跃集重来。\textbf{这一“猜—解—验”的循环，本质上就是单纯形法与活跃集法在做的事}；而内点法则用 $\lambda_ig_i=-\mu$ 把组合选择“抹平”（\S\ref{sec:pdipm}）。
+\end{blackboard}
+
+\begin{blackboard}[让预算 $b$ 变化：乘子 = 最优值的斜率]
+\begin{center}
+\begin{tabular}{cccc}
+\toprule
+区间 & $x^*(b)$ & $\lambda^*(b)$ & $p^*(b)$ \\
+\midrule
+$0<b\le 1$ & $(b,0)$ & $2-b$ & $\tfrac12[(b-2)^2+1]$ \\
+$1\le b\le 3$ & $\big(\tfrac{b+1}{2},\tfrac{b-1}{2}\big)$ & $\tfrac{3-b}{2}$ & $\tfrac{(3-b)^2}{4}$ \\
+$b\ge 3$ & $(2,1)$ & $0$ & $0$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+逐段验证 $\dfrac{dp^*}{db}=-\lambda^*(b)$。在 $b=2$：多给 $\delta$ 的预算，目标约下降 $\delta/2$。在 $b=3$：预算恰好活跃但 $\lambda^*=0$——“活跃不一定出力”。
+\end{blackboard}
+
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[width=9cm,height=5cm,xlabel={$b$},ylabel={},domain=0:4,samples=100,
+  legend style={at={(0.98,0.95)},anchor=north east,font=\small},grid=major,ymin=-0.1,ymax=2.6]
+\addplot[myblue,very thick] {(x<=1)*0.5*((x-2)^2+1) + (x>1)*(x<=3)*(3-x)^2/4};
+\addlegendentry{$p^*(b)$}
+\addplot[myred,very thick,dashed] {(x<=1)*(2-x) + (x>1)*(x<=3)*(3-x)/2};
+\addlegendentry{$\lambda^*(b)=-p^{*\prime}(b)$}
+\end{axis}
+\end{tikzpicture}
+\end{center}
+
+%========================================
+\section{Lagrange 对偶与对偶间隙}
+%========================================
+
+\begin{insight}[对偶 = 系统地造下界]
+KKT 告诉我们“最优点长什么样”，但它不告诉我们“手上这个点离最优还有多远”。对偶理论给出一个\textbf{可计算的下界}：任意一组非负乘子 $\lambda$ 都给出 $p^*$ 的一个下界。最好的下界就是对偶问题。上界（任意可行点）减下界（任意对偶可行点）就是\textbf{对偶间隙}，它是一张\textbf{最优性证书}。
+\end{insight}
+
+\subsection{对偶函数与弱对偶}
+
+\begin{blackboard}[定义]
+\[
+q(\lambda,\nu)=\inf_x L(x,\lambda,\nu)=\inf_x\Big[f(x)+\lambda^Tg(x)+\nu^Th(x)\Big].
+\]
+\textbf{性质 1：$q$ 永远是凹函数}——即使原问题非凸。因为它是关于 $(\lambda,\nu)$ 的\emph{仿射函数族}的逐点下确界。
+
+\textbf{性质 2：弱对偶}。对任意 $\lambda\ge0$、任意 $\nu$、任意可行 $\tilde x$：
+\[
+q(\lambda,\nu)\le L(\tilde x,\lambda,\nu)=f(\tilde x)+\underbrace{\lambda^Tg(\tilde x)}_{\le 0}+\underbrace{\nu^Th(\tilde x)}_{=0}\le f(\tilde x).
+\]
+对 $\tilde x$ 取下确界：$q(\lambda,\nu)\le p^*$。
+
+\textbf{对偶问题}：$d^*=\max_{\lambda\ge 0,\nu} q(\lambda,\nu)\ \le\ p^*$。对偶问题\textbf{总是凸的}（凹函数最大化 + 凸约束）。
+\end{blackboard}
+
+\begin{blackboard}[minimax 视角：为什么要“先 inf 后 sup”]
+注意
+\[
+\sup_{\lambda\ge0,\nu}L(x,\lambda,\nu)=\begin{cases} f(x), & x \text{ 可行}\\ +\infty, & \text{否则}\end{cases}
+\]
+因为一旦某个 $g_i(x)>0$，让 $\lambda_i\to\infty$ 即可。所以
+\[
+p^*=\inf_x\sup_{\lambda\ge0,\nu}L,\qquad d^*=\sup_{\lambda\ge0,\nu}\inf_xL .
+\]
+\textbf{弱对偶 = 交换 inf 与 sup 只会变小}（max-min $\le$ min-max），这是一个与凸性无关的普遍不等式。\textbf{强对偶 = 可以交换}，此时 $(x^*,\lambda^*,\nu^*)$ 是 $L$ 的\textbf{鞍点}：
+\[
+L(x^*,\lambda,\nu)\le L(x^*,\lambda^*,\nu^*)\le L(x,\lambda^*,\nu^*)\qquad\forall x,\ \lambda\ge0,\ \nu .
+\]
+\textbf{博弈解释}：$x$ 方想让 $L$ 小，乘子方想让 $L$ 大（惩罚违约）。后手有优势；强对偶说明在凸问题里谁先手都一样。
+\end{blackboard}
+
+\subsection{几个对偶的计算}
+
+\begin{example}[LP 的对偶]
+原问题 $\min c^Tx$ s.t. $Ax=b,\ x\ge0$。Lagrangian（$-x\le0$ 的乘子 $s\ge0$）：
+\[
+L=c^Tx+\nu^T(b-Ax)-s^Tx=b^T\nu+(c-A^T\nu-s)^Tx .
+\]
+对 $x$ 取 inf：线性函数有下界当且仅当系数为零，故
+\[
+q(\nu,s)=\begin{cases}b^T\nu,& A^T\nu+s=c\\ -\infty,&\text{否则}\end{cases}
+\quad\Longrightarrow\quad
+\max_\nu\ b^T\nu\ \ \text{s.t.}\ \ A^T\nu\le c .
+\]
+这就是第二部分单纯形法里出现过的对偶 LP。互补松弛 $x_is_i=0$：基变量对应的约束紧（$s_i=0$），非基变量为零（$x_i=0$）——\textbf{单纯形法维持原始可行 + 互补松弛，迭代追求对偶可行；内点法则同时逼近三者}。
+\end{example}
+
+\begin{example}[最小范数解]
+$\min\tfrac12\|x\|^2$ s.t. $Ax=b$（$A$ 行满秩）。$L=\tfrac12\|x\|^2+\nu^T(Ax-b)$，$x(\nu)=-A^T\nu$，
+\[
+q(\nu)=-\tfrac12\nu^TAA^T\nu-b^T\nu,\quad \nu^*=-(AA^T)^{-1}b,\quad x^*=A^T(AA^T)^{-1}b .
+\]
+这正是伪逆解。\textbf{在过参数化回归里，从零初始化的梯度下降收敛到的正是这个解}——优化器的“隐式偏好”可以用对偶来读出，这是本课后面讨论隐式正则化的起点。
+\end{example}
+
+\begin{example}[球约束投影：对偶间隙为零的核验]
+$\min\tfrac12\|x-z\|^2$ s.t. $\|x\|^2\le4$，$z=(3,4)$。驻点 $(1+2\lambda)x=z$；$\lambda=0$ 时 $x=z$ 不可行，故约束活跃：$5/(1+2\lambda)=2\Rightarrow\lambda^*=3/4$，$x^*=\tfrac25 z=(6/5,8/5)$，$p^*=\tfrac12(5-2)^2=9/2$。
+
+对偶函数：$q(\lambda)=\dfrac{25}{2}-\dfrac{25}{2(1+2\lambda)}-4\lambda$，$q(3/4)=9/2$。上下界重合，\textbf{间隙为零}，不必相信任何求解器——数值本身就是证明。
+\end{example}
+
+\subsection{强对偶与 Slater 条件}
+
+\begin{theorem}[Slater]
+若问题凸（$f,g_i$ 凸，$h$ 仿射）且存在\textbf{严格可行点} $\bar x$：$g_i(\bar x)<0,\ h(\bar x)=0$（仿射不等式只需可行），则 $d^*=p^*$，且当 $d^*$ 有限时对偶最优可达。
+\end{theorem}
+
+\begin{blackboard}[几何证明思路：支撑超平面]
+考虑像集 $\mathcal{G}=\{(g(x),f(x)):x\in\mathbb{R}^n\}\subset\mathbb{R}^{m}\times\mathbb{R}$（略去等式）。对偶函数
+\[
+q(\lambda)=\inf_{(u,t)\in\mathcal G}\ (t+\lambda^Tu)
+\]
+就是用法向为 $(\lambda,1)$ 的超平面从下方去“托”$\mathcal{G}$，超平面与 $t$ 轴的截距即为 $q(\lambda)$。$p^*$ 是 $\mathcal G$ 在 $u\le 0$ 部分的最低点。
+\begin{itemize}
+\item 凸问题：$\mathcal{G}$ 的“上方扩张”$\mathcal{A}=\mathcal{G}+\mathbb{R}^m_+\times\mathbb{R}_+$ 是凸集，在 $(0,p^*)$ 处存在支撑超平面；
+\item Slater 保证该超平面\emph{不是竖直的}（$\lambda$ 的系数 1 不为 0），于是截距恰为 $p^*$；
+\item 非凸时 $\mathcal A$ 可能有“凹口”，任何超平面都碰不到 $(0,p^*)$，于是 $d^*<p^*$。
+\end{itemize}
+\end{blackboard}
+
+\begin{center}
+\begin{tikzpicture}[scale=1.1]
+\draw[->] (-2.2,0) -- (2.6,0) node[right] {$u=g(x)$};
+\draw[->] (0,-0.3) -- (0,3.2) node[above] {$t=f(x)$};
+\fill[myblue!15] plot[smooth cycle] coordinates {(-1.8,2.4) (-1.0,1.3) (0,0.95) (1.2,1.1) (2.0,1.9) (1.4,2.8) (-0.5,2.9)};
+\draw[myblue, thick] plot[smooth cycle] coordinates {(-1.8,2.4) (-1.0,1.3) (0,0.95) (1.2,1.1) (2.0,1.9) (1.4,2.8) (-0.5,2.9)};
+\node[myblue] at (0.8,2.2) {$\mathcal{G}$};
+\draw[myred, very thick] (-2.0,1.45) -- (2.3,0.55);
+\node[myred, right] at (2.3,0.55) {$t+\lambda u=q(\lambda)$};
+\fill[myred] (0,1.03) circle (1.6pt);
+\node[left, font=\small] at (0,1.25) {$p^*=d^*$};
+\draw[dashed] (0,0) -- (0,3);
+\node[font=\small, align=center] at (-1.4,0.4) {可行侧\\$u\le 0$};
+\end{tikzpicture}
+\end{center}
+
+\begin{example}[非凸：间隙可以是无穷]
+$\min -x^2$ s.t. $-1\le x\le1$：$p^*=-1$。$L=-x^2+\lambda_1(x-1)+\lambda_2(-x-1)$ 对 $x$ 无下界，$q\equiv-\infty$，$d^*=-\infty$。\textbf{非凸问题的对偶可以毫无信息}。
+\end{example}
+
+\begin{example}[凸但 Slater 失败：间隙为正]
+$\min_{x,y>0} e^{-x}$ s.t. $x^2/y\le 0$。可行集为 $x=0,\ y>0$，$p^*=1$。而 $q(\lambda)=\inf_{x,y>0}\big(e^{-x}+\lambda x^2/y\big)=0$（令 $y\gg x^2\to\infty$），故 $d^*=0$。间隙 $=1$。问题凸但无严格可行点。
+\end{example}
+
+\subsection{对偶间隙：停止准则与证书}
+
+\begin{keypoint}[间隙 = 你离最优最多还有多远]
+对任意原始可行 $x$ 与对偶可行 $(\lambda,\nu)$：
+\[
+f(x)-p^*\ \le\ \underbrace{f(x)-q(\lambda,\nu)}_{\text{对偶间隙 } \eta(x,\lambda,\nu)} .
+\]
+\begin{itemize}
+\item \textbf{停止准则}：当 $\eta\le\varepsilon$ 时，$x$ 一定是 $\varepsilon$-最优——不需要知道 $p^*$！
+\item \textbf{证书}：别人可以拿着 $(x,\lambda,\nu)$ 独立验证，不用信任你的求解器。这和第一部分 NP 的“验证比求解容易”是同一个哲学：凸问题的最优性有\emph{短证书}。
+\item \textbf{强对偶 + 间隙为零 $\iff$ KKT}：若 $f(x^*)=q(\lambda^*,\nu^*)$，上面弱对偶证明链中每个 $\le$ 都取等号，逐一读出来恰好就是“$x^*$ 极小化 $L(\cdot,\lambda^*,\nu^*)$”（驻点）与“$\lambda_i^*g_i(x^*)=0$”（互补松弛）。
+\end{itemize}
+\end{keypoint}
+
+\begin{blackboard}[间隙的分解]
+若 $x$ 可行、$x$ 恰好极小化 $L(\cdot,\lambda,\nu)$（例如对偶上升中精确求解子问题），则
+\[
+\eta=f(x)-L(x,\lambda,\nu)=-\sum_i\lambda_ig_i(x)\ \ge 0 .
+\]
+\textbf{间隙 = 互补松弛的违反量}。这个恒等式将直接给出内点法的 “$\eta=m\mu$”（\S\ref{sec:pdipm}）。
+\end{blackboard}
+
+%========================================
+\section{影子价格与灵敏度分析}\label{sec:shadow}
+%========================================
+
+\begin{blackboard}[扰动问题]
+\[
+p^*(u,v)=\min_x f(x)\quad\text{s.t.}\quad g_i(x)\le u_i,\ \ h_j(x)=v_j .
+\]
+$u_i>0$ 表示放松第 $i$ 个约束（多给资源）。
+\end{blackboard}
+
+\begin{theorem}[全局灵敏度不等式]
+设强对偶成立，$(\lambda^*,\nu^*)$ 为未扰动问题的对偶最优。则对所有 $(u,v)$：
+\[
+p^*(u,v)\ \ge\ p^*(0,0)-\lambda^{*T}u-\nu^{*T}v .
+\]
+若 $p^*$ 在 $0$ 处可微，则 $\lambda_i^*=-\partial p^*/\partial u_i$，$\nu_j^*=-\partial p^*/\partial v_j$。
+\end{theorem}
+\textbf{证明}：任取扰动问题的可行 $x$，
+\[
+p^*(0)=q(\lambda^*,\nu^*)\le f(x)+\lambda^{*T}g(x)+\nu^{*T}h(x)\le f(x)+\lambda^{*T}u+\nu^{*T}v,
+\]
+对 $x$ 取下确界即得。\hfill$\square$
+
+\begin{insight}[影子价格的读法]
+\begin{itemize}
+\item $\lambda_i^*$ 大：收紧约束 $i$ 代价很高（瓶颈资源）；放松它收益大。
+\item $\lambda_i^*=0$：该约束边际上不值钱，多给也没用（互补松弛的经济含义）。
+\item \textbf{单位警告}：乘子是相对于\emph{你写的约束右端}的价格。球约束写成 $\|x\|^2\le R^2$ 时 $\lambda^*=3/4$；若以半径 $R$ 为资源，$dp^*/dR=-2R\lambda^*=-3$。不同写法的乘子不可直接比较大小。
+\end{itemize}
+\end{insight}
+
+\begin{example}[生产计划]
+工厂生产两种产品，利润 $3x_1+5x_2$，受资源约束：
+\[
+\max\ 3x_1+5x_2\quad\text{s.t.}\quad x_1\le 4\ (\text{机器 A}),\ \ 2x_2\le12\ (\text{机器 B}),\ \ 3x_1+2x_2\le18\ (\text{人工}),\ x\ge0 .
+\]
+最优解 $x^*=(2,6)$，利润 36。对偶最优 $y^*=(0,\,3/2,\,1)$：
+\begin{itemize}
+\item 机器 A 有富余（$x_1=2<4$），影子价格 0；
+\item 机器 B 多一小时值 1.5，人工多一小时值 1；
+\item 对偶目标 $4\cdot0+12\cdot1.5+18\cdot1=36$，与原问题相等——强对偶。
+\end{itemize}
+\textbf{经济学解释}：对偶问题是“资源收购商”的问题——以最低总价收购全部资源，但每种产品所含资源的价值不得低于其利润（否则厂商宁愿自己生产）。
+\end{example}
+
+\begin{blackboard}[具体例子：最小成本生产（完整 KKT 计算）]
+\[
+\begin{aligned}\min_x\ \ & 2x_1+3x_2 && \text{(成本)}\\ \text{s.t.}\ \ & x_1+x_2\ge10 && \text{(需求)}\\ & x_1\le8,\quad x_2\le6 && \text{(机器 A、B 产能)}\\ & x\ge0 .\end{aligned}
+\]
+标准形式：$g_1=-x_1-x_2+10\le0$，$g_2=x_1-8\le0$，$g_3=x_2-6\le0$。
+
+\textbf{求解}：$x_1$ 更便宜，让机器 A 满产 $x_1=8$，需求迫使 $x_2\ge2$，取 $x_2=2$。最优 $x^*=(8,2)$，成本 $22$。活跃约束：$g_1,g_2$；$g_3$ 不活跃（$x_2=2\ll6$）。
+
+\textbf{KKT 验证}（$\lambda_3=0$）：
+\[
+L=2x_1+3x_2+\lambda_1(-x_1-x_2+10)+\lambda_2(x_1-8)+\lambda_3(x_2-6),
+\]
+\[
+2-\lambda_1+\lambda_2=0,\qquad 3-\lambda_1+\lambda_3=0\ \Rightarrow\ \lambda_1^*=3,\ \lambda_2^*=1,\ \lambda_3^*=0 .
+\]
+\end{blackboard}
+
+\begin{blackboard}[验证：放松约束后重新求解]
+\begin{center}
+\begin{tabular}{llccc}
+\toprule
+扰动 & 新最优 & 新成本 & 实际下降 & 预测 $\lambda_i^*\epsilon_i$ \\
+\midrule
+需求降为 9（$\epsilon_1=1$） & $(8,1)$ & 19 & 3 & $\lambda_1^*=3$ \checkmark \\
+A 产能扩至 9（$\epsilon_2=1$） & $(9,1)$ & 21 & 1 & $\lambda_2^*=1$ \checkmark \\
+B 产能扩至 7（$\epsilon_3=1$） & $(8,2)$ & 22 & 0 & $\lambda_3^*=0$ \checkmark \\
+\bottomrule
+\end{tabular}
+\end{center}
+\textbf{读法}：最该买的资源是 $\lambda_i^*$ 最大的那个——这里是“需求放松”（如外包），其次是机器 A；机器 B 本就闲置，扩容毫无价值。
+\end{blackboard}
+
+\begin{blackboard}[互补松弛的经济学意义]
+\begin{center}
+\begin{tabular}{c|c|c}
+情况 & 数学 & 经济学 \\
+\hline
+资源有剩余 & $g_i(x^*)<0$ & 供过于求 \\
+$\Rightarrow$ 价格为零 & $\lambda_i^*=0$ & 免费资源无价值 \\
+\hline
+资源有价值 & $\lambda_i^*>0$ & 稀缺资源 \\
+$\Rightarrow$ 资源用尽 & $g_i(x^*)=0$ & 供不应求
+\end{tabular}
+\end{center}
+\textbf{只有稀缺的资源才有价格。}应用：生产计划（买哪种资源）、电力市场（节点边际电价就是潮流约束的乘子）、物流（运力瓶颈）。
+\end{blackboard}
+
+\begin{example}[球约束：乘子的单位必须明确]
+\[
+\min_{x\in\mathbb R^2}\tfrac12\|x-z\|^2\quad\text{s.t.}\quad\|x\|^2\le4,\qquad z=(3,4)^T .
+\]
+目标强凸、约束凸、$0$ 严格可行。$\|z\|=5>2$，无约束解不可行，最优点在球面上。
+\[
+L(x,\lambda)=\tfrac12\|x-z\|^2+\lambda(\|x\|^2-4),\qquad (1+2\lambda)x=z,\qquad \lambda(\|x\|^2-4)=0 .
+\]
+若 $\lambda=0$ 则 $x=z$ 不可行，故 $\lambda>0$、$\|x\|=2$。由 $5/(1+2\lambda)=2$：
+\[
+\lambda^*=\tfrac34,\qquad x^*=\tfrac25z=(6/5,8/5)^T,\qquad p^*=\tfrac12(5-2)^2=\tfrac92 .
+\]
+\textbf{对偶核对}：$q(\lambda)=\dfrac{25}{2}-\dfrac{25}{2(1+2\lambda)}-4\lambda$，$q(3/4)=9/2$，零间隙 \checkmark。
+
+\textbf{灵敏度与单位}：以 $s=R^2$ 为资源，$v(s)=\tfrac12(5-\sqrt s)^2$，$v'(4)=-3/4=-\lambda^*$ \checkmark；以半径 $R$ 为资源，$\frac{d}{dR}v(R^2)=R-5=-3$。二者差链式法则因子 $2R$。\textbf{乘子是相对于你所写约束右端的价格}，不同写法的乘子不能直接比大小。
+\end{example}
+
+\begin{gpubox}[机器学习里的“价格”]
+\begin{itemize}
+\item \textbf{权重衰减}：$\min L(w)$ s.t. $\|w\|^2\le r^2$ 与 $\min L(w)+\tfrac{\lambda}{2}\|w\|^2$ 在凸情形下通过 $\lambda^*(r)$ 一一对应。调 weight decay 就是在调范数预算的价格。
+\item \textbf{约束 RL / 安全 RL}：乘子 $\lambda$ 是“每单位风险成本兑换多少回报”，训练中实时更新（\S\ref{sec:ml-dual}）。
+\item \textbf{RLHF 中的 KL 系数 $\beta$}：它是 KL 预算约束的乘子（\S\ref{sec:ml-dual}）。
+\end{itemize}
+\end{gpubox}
+
+%========================================
+\section{SVM：KKT 条件的经典应用}
+%========================================
+
+\begin{blackboard}[硬间隔 SVM 原问题]
+数据 $(x_i,y_i)$，$y_i\in\{\pm1\}$。最大化间隔 $\iff$
+\[
+\min_{w,b}\ \tfrac12\|w\|^2\quad\text{s.t.}\quad y_i(w^Tx_i+b)\ge 1,\quad i=1,\dots,N .
+\]
+写成 $g_i=1-y_i(w^Tx_i+b)\le0$，乘子 $\alpha_i\ge0$：
+\[
+L(w,b,\alpha)=\tfrac12\|w\|^2-\sum_i\alpha_i\big[y_i(w^Tx_i+b)-1\big].
+\]
+\end{blackboard}
+
+\begin{blackboard}[推导对偶]
+$\nabla_wL=0\Rightarrow w=\sum_i\alpha_iy_ix_i$；$\partial_bL=0\Rightarrow\sum_i\alpha_iy_i=0$。代回：
+\[
+\max_{\alpha\ge0}\ \sum_i\alpha_i-\tfrac12\sum_{i,k}\alpha_i\alpha_ky_iy_k\,x_i^Tx_k\qquad\text{s.t.}\quad\sum_i\alpha_iy_i=0 .
+\]
+\textbf{三个收获}：
+\begin{enumerate}
+\item \textbf{只依赖内积} $x_i^Tx_k$ $\Rightarrow$ 换成核 $K(x_i,x_k)$ 即得非线性 SVM（核技巧是对偶的副产品）。
+\item \textbf{互补松弛}：$\alpha_i[y_i(w^Tx_i+b)-1]=0$。$\alpha_i>0$ 的点必在间隔边界上——\textbf{支持向量}。其余点 $\alpha_i=0$，删掉它们解不变。
+\item \textbf{$b$ 的恢复}：任取支持向量 $s$，$b=y_s-w^Tx_s$。
+\end{enumerate}
+\end{blackboard}
+
+\begin{center}
+\begin{tikzpicture}[scale=0.95]
+\draw[thick] (-0.5,-0.5) -- (4.5,4.5) node[right] {$w^Tx+b=0$};
+\draw[dashed] (0.5,-0.5) -- (5,4) node[right] {$=-1$};
+\draw[dashed] (-0.5,0.5) -- (4,5) node[above] {$=+1$};
+\foreach \p in {(0.4,2.2),(1,3.4),(0.2,3.6),(1.8,4.4)} \fill[myblue] \p circle (2.5pt);
+\foreach \p in {(2.6,1.0),(3.6,1.4),(3.2,0.3),(4.4,2.2)} \fill[myred] \p circle (2.5pt);
+\draw[myblue, very thick] (1.5,2.5) circle (4.5pt); \fill[myblue] (1.5,2.5) circle (2.5pt);
+\draw[myred, very thick] (2.5,1.5) circle (4.5pt); \fill[myred] (2.5,1.5) circle (2.5pt);
+\draw[myred, very thick] (3.5,2.5) circle (4.5pt); \fill[myred] (3.5,2.5) circle (2.5pt);
+\node[font=\small, align=left] at (7.6,1.5) {圈出的点：$\alpha_i>0$（支持向量）\\其余点：$\alpha_i=0$，不影响解};
+\end{tikzpicture}
+\end{center}
+
+\begin{blackboard}[软间隔：KKT 把样本分成三类]
+$\min\tfrac12\|w\|^2+C\sum\xi_i$ s.t. $y_i(w^Tx_i+b)\ge1-\xi_i,\ \xi_i\ge0$。对偶只多出盒约束 $0\le\alpha_i\le C$。由互补松弛：
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+$\alpha_i$ & 几何位置 & 解释 \\
+\midrule
+$\alpha_i=0$ & $y_if(x_i)>1$ & 分对且在间隔外，不起作用 \\
+$0<\alpha_i<C$ & $y_if(x_i)=1$ & 恰在间隔边界（用来求 $b$） \\
+$\alpha_i=C$ & $y_if(x_i)\le1$ & 进入间隔或分错，“出力已满” \\
+\bottomrule
+\end{tabular}
+\end{center}
+$C$ 是每个样本“最多能出多少力”的上限——又一个价格。
+\end{blackboard}
+
+\begin{experiment}[CVXPY 求解 SVM 对偶并核验 KKT]
+\begin{lstlisting}
+import numpy as np, cvxpy as cp
+rng = np.random.default_rng(0)
+X = np.vstack([rng.normal([2, 2], 0.6, (20, 2)), rng.normal([-2, -2], 0.6, (20, 2))])
+y = np.r_[np.ones(20), -np.ones(20)]
+C = 1.0
+a = cp.Variable(40)
+Q = (y[:, None] * X) @ (y[:, None] * X).T
+obj = cp.Maximize(cp.sum(a) - 0.5 * cp.quad_form(a, cp.psd_wrap(Q)))
+prob = cp.Problem(obj, [a >= 0, a <= C, y @ a == 0]); prob.solve()
+alpha = a.value; w = (alpha * y) @ X
+sv = (alpha > 1e-5) & (alpha < C - 1e-5)
+b = np.mean(y[sv] - X[sv] @ w)
+margin = y * (X @ w + b)
+print("support vectors:", np.where(alpha > 1e-5)[0])
+print("compl. slackness max |a_i*(m_i-1)| (free SVs):",
+      np.abs(alpha[sv] * (margin[sv] - 1)).max())
+print("primal obj:", 0.5 * w @ w + C * np.maximum(0, 1 - margin).sum(),
+      " dual obj:", prob.value)   # duality gap ~ 0
+\end{lstlisting}
+\textbf{观察}：(1) 支持向量通常只有几个；(2) 原始目标与对偶目标相等（间隙 $\approx10^{-8}$）；(3) 删掉非支持向量重解，$w,b$ 不变。
+\end{experiment}
+
+%========================================
+\section{MDP 与线性规划：值函数 vs 占用度量 $\bigstar$}
+%========================================
+
+\begin{blackboard}[从实际问题出发]
+\textbf{库存管理}：每天决定进多少货——进多了压库存，进少了缺货，需求随机。
+
+\textbf{机器维护}：机器有“好/中/差”三种状态，每天决定是否维护——不维护省钱但会变差，维护花钱但变好，太差会坏。
+
+\textbf{走迷宫}：机器人每步上下左右，绕开障碍，最少步数到出口。
+
+\textbf{共同结构}：状态 $\to$ 决策 $\to$ 随机转移 $\to$ 新状态 $\to\cdots$
+\end{blackboard}
+
+\begin{blackboard}[马尔可夫性与 MDP]
+\textbf{马尔可夫性}：$P(s_{t+1}\mid s_t,s_{t-1},\ldots,s_0)=P(s_{t+1}\mid s_t)$——未来只依赖现在。
+
+\begin{center}
+\begin{tikzpicture}[scale=0.9, st/.style={circle, draw, minimum size=1.1cm}]
+\node[st, fill=yellow!30] (sunny) at (0,0) {晴};
+\node[st, fill=gray!30] (rainy) at (4,0) {雨};
+\draw[->,thick] (sunny) edge[loop above] node[above] {0.8} (sunny);
+\draw[->,thick] (sunny) edge[bend left] node[above] {0.2} (rainy);
+\draw[->,thick] (rainy) edge[bend left] node[below] {0.4} (sunny);
+\draw[->,thick] (rainy) edge[loop above] node[above] {0.6} (rainy);
+\end{tikzpicture}
+\end{center}
+
+马尔可夫链只有转移；\textbf{MDP} $=(S,A,P,R,\gamma)$ 加入了决策：
+\begin{itemize}
+\item $S$、$A$：有限状态与动作集合；$P(s'|s,a)$：转移概率；$R(s,a)$：即时奖励；$\gamma\in[0,1)$：折扣。
+\item 目标：找策略 $\pi$ 最大化 $\mathbb E\big[\sum_{t\ge0}\gamma^tR(s_t,a_t)\big]$。
+\item 折扣的理由：今天的 1 元比明天值钱；保证级数收敛；$\gamma\to1$ 更有远见。
+\end{itemize}
+\end{blackboard}
+
+\subsection{具体例子：机器维护}
+
+\begin{blackboard}[机器维护 MDP]
+状态 $S=\{$好 G, 中 M, 差 B$\}$，动作 $A=\{$不维护 N, 维护 R$\}$，$\gamma=0.9$。
+\begin{center}
+\begin{tabular}{c|ccc}
+$P(\cdot|s,\text{N})$ & G & M & B \\ \hline
+G & 0.7 & 0.3 & 0 \\ M & 0 & 0.6 & 0.4 \\ B & 0 & 0 & 1
+\end{tabular}\quad
+\begin{tabular}{c|ccc}
+$P(\cdot|s,\text{R})$ & G & M & B \\ \hline
+G & 1 & 0 & 0 \\ M & 0.5 & 0.5 & 0 \\ B & 0.2 & 0.6 & 0.2
+\end{tabular}\quad
+\begin{tabular}{c|cc}
+$R(s,a)$ & N & R \\ \hline
+G & 10 & 7 \\ M & 5 & 2 \\ B & $-1$ & $-4$
+\end{tabular}
+\end{center}
+\textbf{问题}：什么时候该维护？“从不维护”短期省钱、长期机器变差；“中/差时维护”有成本但保持好状态。需要计算。
+\end{blackboard}
+
+\subsection{Bellman 方程}
+
+\begin{blackboard}[值函数与 Bellman 方程]
+\begin{definition}[状态值函数]
+$V^\pi(s)=\mathbb E_\pi\big[\sum_{t\ge0}\gamma^tR(s_t,\pi(s_t))\mid s_0=s\big]$，$V^*(s)=\max_\pi V^\pi(s)$。
+\end{definition}
+\textbf{Bellman 期望方程}：$V^\pi(s)=R(s,\pi(s))+\gamma\sum_{s'}P(s'|s,\pi(s))V^\pi(s')$。
+
+\textbf{Bellman 最优方程}：$V^*(s)=\max_a\big[R(s,a)+\gamma\sum_{s'}P(s'|s,a)V^*(s')\big]$。
+
+机器维护的 Bellman 最优方程（以状态“中”为例）：
+\[
+V^*(\text{M})=\max\begin{cases}5+0.9\,(0.6V^*(\text{M})+0.4V^*(\text{B})) & \text{不维护}\\ 2+0.9\,(0.5V^*(\text{G})+0.5V^*(\text{M})) & \text{维护}\end{cases}
+\]
+因为有 $\max$，这是\textbf{非线性}方程组。如何求解？
+\end{blackboard}
+
+\subsection{MDP 的线性规划形式}
+
+\begin{blackboard}[关键观察：把 max 变成不等式]
+$V^*$ 是满足
+\[
+V(s)\ \ge\ R(s,a)+\gamma\sum_{s'}P(s'|s,a)V(s'),\qquad\forall s,a
+\]
+的\textbf{最小}的 $V$（逐分量）。
+\begin{itemize}
+\item $V^*$ 满足所有不等式（$\max\ge$ 任意一项）。
+\item 若 $V$ 满足所有不等式，记 $T$ 为 Bellman 最优算子，则 $V\ge TV$；$T$ 单调，反复作用得 $V\ge TV\ge T^2V\ge\cdots\to V^*$。故 $V\ge V^*$。
+\end{itemize}
+\end{blackboard}
+
+\begin{theorem}[MDP 的 LP]
+对任意正权重 $\rho(s)>0$，$V^*$ 是
+\[
+\min_V\ \sum_s\rho(s)V(s)\quad\text{s.t.}\quad V(s)\ge R(s,a)+\gamma\sum_{s'}P(s'|s,a)V(s'),\ \ \forall(s,a)
+\]
+的唯一解。变量 $|S|$ 个，约束 $|S||A|$ 条——\textbf{标准 LP，可以用单纯形法或内点法求解}。
+\end{theorem}
+
+\begin{blackboard}[机器维护的 LP 与 CVXPY 求解]
+\begin{lstlisting}[language=Python]
+import cvxpy as cp
+V = cp.Variable(3); g = 0.9          # V[0]=G, V[1]=M, V[2]=B
+cons = [V[0] >= 10 + g*(0.7*V[0] + 0.3*V[1]),          # G, N
+        V[0] >=  7 + g*V[0],                           # G, R
+        V[1] >=  5 + g*(0.6*V[1] + 0.4*V[2]),          # M, N
+        V[1] >=  2 + g*(0.5*V[0] + 0.5*V[1]),          # M, R
+        V[2] >= -1 + g*V[2],                           # B, N
+        V[2] >= -4 + g*(0.2*V[0] + 0.6*V[1] + 0.2*V[2])]  # B, R
+prob = cp.Problem(cp.Minimize(cp.sum(V)/3), cons); prob.solve()
+print(V.value)                       # approx [73.66, 63.90, 53.37]
+print([c.dual_value for c in cons])  # occupancy measure (up to scaling)
+\end{lstlisting}
+\end{blackboard}
+
+\begin{blackboard}[从值函数读出最优策略：看哪条约束取等]
+$V^*\approx(73.66,\ 63.90,\ 53.37)$。
+\begin{center}
+\small
+\begin{tabular}{cccc}
+\toprule
+状态 & 不维护 & 维护 & 最优动作 \\
+\midrule
+好 G & $10+0.9(0.7\cdot73.66+0.3\cdot63.90)=\mathbf{73.66}$ & $7+0.9\cdot73.66=73.29$ & 不维护 \\
+中 M & $5+0.9(0.6\cdot63.90+0.4\cdot53.37)=58.72$ & $\mathbf{63.90}$ & 维护 \\
+差 B & $-1+0.9\cdot53.37=47.04$ & $\mathbf{53.37}$ & 维护 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\textbf{最优策略}：好就用，中、差就修。
+\end{blackboard}
+
+\subsection{LP 对偶与占用度量}
+
+\begin{theorem}[MDP 的对偶 LP]
+给每条 Bellman 约束一个乘子 $\mu(s,a)\ge0$：
+\[
+\max_{\mu\ge0}\ \sum_{s,a}\mu(s,a)R(s,a)\quad\text{s.t.}\quad\sum_a\mu(s',a)=\rho(s')+\gamma\sum_{s,a}P(s'|s,a)\mu(s,a),\ \ \forall s' .
+\]
+\end{theorem}
+
+\begin{blackboard}[对偶的含义：流量守恒]
+\begin{itemize}
+\item \textbf{$\mu$ 是占用度量}：$\mu(s,a)=\sum_t\gamma^t\Pr(s_t=s,a_t=a)$——乘子就是“每条 Bellman 约束被访问了多少”。
+\item \textbf{约束}：流出 $s'$ 的量 = 初始注入 $\rho(s')$ + 从其他状态折扣转移来的量——\textbf{网络流守恒}。
+\item \textbf{策略读出}：$\pi^*(a|s)=\mu^*(s,a)/\sum_{a'}\mu^*(s,a')$。
+\end{itemize}
+\begin{center}
+\begin{tikzpicture}[scale=0.85]
+\node[draw, circle, fill=myblue!15, minimum size=1.3cm] (s) at (0,0) {$s$};
+\draw[->, thick, myred] (-3,0.9) -- (s) node[midway, above] {$\rho(s)$};
+\draw[->, thick, myorange] (-3,-0.6) -- (s) node[midway, below] {从 $s'$ 转移来};
+\draw[->, thick, myblue] (s) -- (3,0.6) node[midway, above] {$\mu(s,a_1)$};
+\draw[->, thick, myblue] (s) -- (3,-0.6) node[midway, below] {$\mu(s,a_2)$};
+\node at (0,-1.5) {流入 = 流出};
+\end{tikzpicture}
+\end{center}
+\end{blackboard}
+
+\begin{blackboard}[原问题 vs 对偶问题]
+\begin{center}
+\begin{tabular}{c|c|c}
+ & \textbf{原问题} & \textbf{对偶问题} \\ \hline
+变量 & $V(s)$：值函数 & $\mu(s,a)$：占用度量 \\
+数量 & $|S|$ & $|S||A|$ \\
+约束 & Bellman 不等式 & 流量守恒 \\
+目标 & 最小化加权值 & 最大化总奖励 \\
+视角 & “状态有多好？” & “应该怎么做？”
+\end{tabular}
+\end{center}
+\textbf{互补松弛}：$\mu^*(s,a)\big[V^*(s)-R(s,a)-\gamma\sum_{s'}P(s'|s,a)V^*(s')\big]=0$。动作被执行（$\mu^*>0$）$\Rightarrow$ Bellman 取等（是最优动作）；次优动作的“使用量”为零。机器维护中，$\mu^*$ 只在 (G,N)、(M,R)、(B,R) 上为正。
+
+\textbf{经济学}：$V^*(s)$ 是状态 $s$ 的影子价格，只有“物有所值”的动作才会被使用。
+\end{blackboard}
+
+\subsection{求解 MDP 的三条路 $\bigstar$}
+
+\begin{blackboard}[三条路对比]
+\begin{center}
+\begin{tabular}{c|c|c|c}
+ & 值迭代 & 策略迭代 & 强化学习 \\ \hline
+需要知道 $P$？ & 是 & 是 & 否 \\
+每步计算量 & 轻 & 重（解方程组） & 轻（采样） \\
+收敛速度 & 线性（$\gamma$ 压缩） & 有限步 & 慢（方差大） \\
+适合规模 & 小 & 小 & 大
+\end{tabular}
+\end{center}
+\end{blackboard}
+
+\begin{blackboard}[值迭代：$\gamma$-压缩映射]
+$V^{(t+1)}=TV^{(t)}$，$(TV)(s)=\max_a[R(s,a)+\gamma\sum_{s'}P(s'|s,a)V(s')]$。
+\begin{lemma}
+$\|TV-TV'\|_\infty\le\gamma\|V-V'\|_\infty$。
+\end{lemma}
+\textbf{证明}：取 $a^*$ 为 $(TV)(s)$ 的最大化动作，
+\[
+(TV)(s)-(TV')(s)\le\gamma\sum_{s'}P(s'|s,a^*)\big[V(s')-V'(s')\big]\le\gamma\|V-V'\|_\infty ,
+\]
+对称地得另一侧。\hfill$\square$
+
+由 Banach 不动点定理，$\|V^{(t)}-V^*\|_\infty\le\gamma^t\|V^{(0)}-V^*\|_\infty$，线性收敛，步数 $O\big(\frac{\log(1/\varepsilon)}{1-\gamma}\big)$，每步 $O(|S|^2|A|)$。
+\end{blackboard}
+
+\begin{blackboard}[策略迭代：评估 + 改进]
+\textbf{评估}：$V^\pi=(I-\gamma P_\pi)^{-1}r_\pi$（$\gamma<1$ 保证可逆），$O(|S|^3)$。
+
+\textbf{改进}：$\pi'(s)=\arg\max_a[R(s,a)+\gamma\sum_{s'}P(s'|s,a)V^\pi(s')]$。
+
+\begin{theorem}[策略改进]
+$V^{\pi'}\ge V^\pi$ 逐分量成立；若 $\pi'=\pi$，则 $\pi$ 最优。
+\end{theorem}
+确定性策略有限（至多 $|A|^{|S|}$ 个），每次严格改进，故\textbf{有限步收敛}，与 $\gamma$ 无关。实践中几步到几十步即可——它就是 MDP-LP 上的一种\textbf{单纯形法}（每次换一批“基”动作）。
+\end{blackboard}
+
+\begin{blackboard}[强化学习：不知道 $P$ 时]
+\textbf{Q-learning}：$Q(s,a)\leftarrow Q(s,a)+\alpha\big[r+\gamma\max_{a'}Q(s',a')-Q(s,a)\big]$，括号内是 TD 误差；它是原问题（值函数）一侧的随机近似。
+
+\textbf{策略梯度}：$\nabla_\theta J=\mathbb E_{\pi_\theta}[\nabla_\theta\log\pi_\theta(a|s)\,Q^{\pi_\theta}(s,a)]$；它在占用度量（对偶）一侧做梯度上升。
+\end{blackboard}
+
+\begin{keypoint}[为什么安全强化学习要回到 LP？]
+值迭代与策略迭代是函数空间上的\textbf{不动点迭代}，加约束会破坏压缩结构；LP 把 Bellman 不动点变成\textbf{全局优化问题}，约束直接加进去即可。这就是约束 MDP（CMDP）与安全 RL 最终依赖 LP / Lagrange 对偶框架的原因。
+
+\textbf{一句话}：值迭代/Q-learning 在原问题一侧，策略梯度/占用度量方法在对偶一侧——RL 两大门派是同一个 LP 的两面。
+\end{keypoint}
+
+%========================================
+\section{把约束最优性变成更新：投影梯度与近端梯度}\label{sec:proj-prox}
+%========================================
+
+\begin{insight}[从 KKT 到迭代]
+KKT 告诉我们“该求什么”。最直接的一类算法是：先对光滑部分做一步梯度，再用一个\textbf{可精确求解的小优化问题}把结果拉回可行/低正则区域。投影和近端算子就是这个小问题。
+\end{insight}
+
+\subsection{Euclidean 投影与变分不等式}
+
+\begin{blackboard}[投影]
+$C$ 非空、闭、凸时定义
+\[
+\Pi_C(z)=\operatorname*{arg\,min}_{u\in C}\tfrac12\|u-z\|^2 .
+\]
+闭性保证取到最小，强凸保证唯一。前面的预算约束、球约束例题都是投影问题。盒约束的投影是逐坐标截断；球外点沿径向缩到球面；一般集合的投影本身可能要解优化问题。
+\end{blackboard}
+
+\begin{proposition}[投影的变分不等式]
+$p=\Pi_C(z)$ 当且仅当 $p\in C$ 且
+\[
+\langle z-p,\ u-p\rangle\le0\qquad\forall u\in C .
+\]
+此外投影非扩张：$\|\Pi_C(z)-\Pi_C(w)\|\le\|z-w\|$。
+\end{proposition}
+\textbf{证明}：投影目标梯度为 $u-z$，凸集上的一阶最优性正是上式。对 $(z,p)$、$(w,q)$ 分别取对方投影点为比较点，相加得 $\|p-q\|^2\le\langle p-q,z-w\rangle\le\|p-q\|\|z-w\|$。\hfill$\square$
+
+\begin{center}
+\begin{tikzpicture}[scale=1.0]
+\fill[myblue!12] (0,0) -- (3,0) -- (3.2,1.8) -- (1.2,2.8) -- (-0.4,1.6) -- cycle;
+\draw[myblue, thick] (0,0) -- (3,0) -- (3.2,1.8) -- (1.2,2.8) -- (-0.4,1.6) -- cycle;
+\node[myblue] at (1.2,1.1) {$C$};
+\coordinate (p) at (3.1,0.9);
+\coordinate (z) at (4.9,1.1);
+\fill (p) circle (2pt) node[left] {$p=\Pi_C(z)$};
+\fill[myred] (z) circle (2pt) node[right] {$z$};
+\draw[myred, thick, -{Stealth}] (p) -- (z);
+\coordinate (u) at (0.4,0.5);
+\fill (u) circle (1.5pt) node[below] {$u$};
+\draw[dashed] (p) -- (u);
+\node[font=\small, align=left] at (5.2,-0.3) {$z-p$ 与 $u-p$ 夹角 $\ge 90^\circ$};
+\end{tikzpicture}
+\end{center}
+
+\subsection{投影梯度法}
+
+\begin{blackboard}[算法与梯度映射]
+\[
+x_{t+1}=\Pi_C\big(x_t-\eta\nabla f(x_t)\big).
+\]
+先做局部下降，再投回可行集合。这不是任意的“修补”：投影恰好解出带可行约束的二次局部模型
+$\min_{x\in C}\ f(x_t)+\nabla f(x_t)^T(x-x_t)+\frac1{2\eta}\|x-x_t\|^2$。
+
+\textbf{梯度映射}：
+\[
+G_\eta(x)=\frac1\eta\Big[x-\Pi_C\big(x-\eta\nabla f(x)\big)\Big].
+\]
+对可行 $x$，$G_\eta(x)=0\iff\langle\nabla f(x),u-x\rangle\ge0\ \forall u\in C$。凸时等价于全局最优；非凸时只是约束一阶驻点。\textbf{约束问题应监控 $\|G_\eta(x)\|$，而不是要求原始梯度趋于 0}——例如 $\min_{x\ge0}x$ 在最优点 $0$ 处 $\nabla f=1\ne0$，但 $G_\eta(0)=0$。
+\end{blackboard}
+
+\begin{theorem}[投影梯度的凸收敛界]
+$C$ 非空闭凸，$f$ 凸且 $L$-光滑，$x^*\in C$ 存在。$x_0\in C$，$0<\eta\le1/L$，则
+\[
+f(x_T)-f(x^*)\le\frac{\|x_0-x^*\|^2}{2\eta T}.
+\]
+\end{theorem}
+\textbf{证明}：投影最优性给出 $\langle\nabla f(x_t),x_{t+1}-u\rangle\le\frac1\eta\langle x_t-x_{t+1},x_{t+1}-u\rangle$。结合凸性、下降引理与三点恒等式：
+\[
+f(x_{t+1})-f(u)\le\frac{\|x_t-u\|^2-\|x_{t+1}-u\|^2}{2\eta}-\Big(\frac1{2\eta}-\frac L2\Big)\|x_{t+1}-x_t\|^2 .
+\]
+令 $u=x_t$ 得单调下降；令 $u=x^*$ 并求和，与无约束梯度下降的 $O(1/T)$ 证明完全同构。\hfill$\square$
+
+\subsection{近端梯度：把投影推广到非光滑正则项}
+
+\begin{blackboard}[问题：光滑 + 不可微]
+$F(x)=f(x)+r(x)$，$f$ 可微且 $L$-光滑，$r$ 适当、闭、凸（可取 $+\infty$，如 $\ell_1$ 范数、指示函数、核范数）。$r$ 不可微，不能直接梯度下降。
+
+\textbf{推导}：梯度下降每步最小化 $f$ 的二次上界；现在只对 $f$ 做二次近似、保留 $r$ 原样：
+\[
+\begin{aligned}x_{t+1}&=\operatorname*{arg\,min}_x\Big\{f(x_t)+\nabla f(x_t)^T(x-x_t)+\frac1{2\eta}\|x-x_t\|^2+r(x)\Big\}\\
+&=\operatorname{prox}_{\eta r}\big(x_t-\eta\nabla f(x_t)\big),\end{aligned}
+\]
+\[
+\operatorname{prox}_{\eta r}(z)=\operatorname*{arg\,min}_u\Big\{r(u)+\frac1{2\eta}\|u-z\|^2\Big\}.
+\]
+\textbf{两步理解}：梯度步处理 $f$，近端步把结果拉向让 $r$ 小、又离 $z$ 不远的点。近端算子唯一、非扩张；$r=I_C$ 时 $\operatorname{prox}_{\eta I_C}=\Pi_C$。
+\end{blackboard}
+
+\begin{definition}[次梯度]
+$v\in\partial r(x)$ 若 $r(u)\ge r(x)+v^T(u-x)\ \forall u$。例：$\partial|x|=\{\operatorname{sign}x\}$（$x\ne0$），$\partial|0|=[-1,1]$。
+\end{definition}
+
+近端子问题的最优性：$0\in\partial r(x_{t+1})+\nabla f(x_t)+\frac{x_{t+1}-x_t}{\eta}$。不动点满足 $0\in\nabla f(x)+\partial r(x)$——凸时是全局最优，非凸时只是复合驻点。
+
+\begin{example}[软阈值：$\ell_1$ 的近端算子]
+$r(x)=\tau\|x\|_1$ 按坐标分离，单坐标 $\min_u\tau|u|+\frac1{2\eta}(u-z)^2$：
+\begin{itemize}
+\item $u>0$：$u=z-\eta\tau$，需 $z>\eta\tau$；
+\item $u<0$：$u=z+\eta\tau$，需 $z<-\eta\tau$；
+\item $u=0$：需 $|z|\le\eta\tau$（$0$ 处次梯度区间）。
+\end{itemize}
+\[
+\operatorname{prox}_{\eta\tau\|\cdot\|_1}(z)_i=\operatorname{sign}(z_i)\max\{|z_i|-\eta\tau,0\}.
+\]
+例：$z=(1.2,-0.3,0.1)$，$\eta\tau=0.2$ $\Rightarrow$ $(1.0,-0.1,0)$。
+
+\textbf{为什么 $\ell_1$ 产生精确零而 $\ell_2$ 不能}：$r=\frac\tau2\|x\|^2$ 的近端是 $z/(1+\eta\tau)$，只缩放、永不为零；$\ell_1$ 的“死区” $|z|\le\eta\tau$ 把分量\textbf{精确拉到 0}——这是稀疏性的几何根源。
+\end{example}
+
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[width=8.5cm,height=5cm,xlabel={$z$},ylabel={输出},domain=-2:2,samples=201,grid=major,
+  legend style={at={(0.02,0.98)},anchor=north west,font=\small}]
+\addplot[myblue, very thick] {(x>0.5)*(x-0.5)+(x<-0.5)*(x+0.5)};
+\addlegendentry{软阈值（$\ell_1$，$\eta\tau=0.5$）}
+\addplot[myred, very thick, dashed] {x/1.5};
+\addlegendentry{缩放（$\ell_2$）}
+\addplot[gray, thin] {x};
+\end{axis}
+\end{tikzpicture}
+\end{center}
+
+\begin{blackboard}[三个最重要的近端算子]
+\begin{enumerate}
+\item \textbf{$\ell_1$（Lasso/稀疏）}：软阈值，$O(n)$。
+\item \textbf{指示函数 $I_C$}：投影，近端梯度退化为投影梯度。
+\item \textbf{核范数 $\lambda\|X\|_*$（矩阵补全）}：$Z=U\Sigma V^T$，$\operatorname{prox}(Z)=U\,\operatorname{diag}\big(\max(\sigma_i-\eta\lambda,0)\big)V^T$——奇异值软阈值（SVT）。
+\end{enumerate}
+\textbf{澄清}：近端算子本身是个优化问题，“不用解优化”是指常见 $r$ 有\textbf{闭式解}，直接套公式。没有闭式解时（如 $\|Dx\|_1$），引入辅助变量拆开，用 ADMM（\S\ref{sec:primal-dual}）。
+\end{blackboard}
+
+\begin{theorem}[近端梯度的速率 $\bigstar$]
+$f$ 凸且 $L$-光滑，$r$ 适当闭凸，最优点存在，$0<\eta\le1/L$，则
+$F(x_T)-F(x^*)\le\dfrac{\|x_0-x^*\|^2}{2\eta T}$。
+\end{theorem}
+\textbf{证明}：令 $v_{t+1}=\frac{x_t-x_{t+1}}{\eta}-\nabla f(x_t)\in\partial r(x_{t+1})$。次梯度不等式给 $r(x_{t+1})-r(u)\le\langle v_{t+1},x_{t+1}-u\rangle$；$f$ 的凸性下界与光滑上界给 $f(x_{t+1})-f(u)\le\langle\nabla f(x_t),x_{t+1}-u\rangle+\frac L2\|x_{t+1}-x_t\|^2$。相加，梯度内积相消：
+\[
+F(x_{t+1})-F(u)\le\frac{\|x_t-u\|^2-\|x_{t+1}-u\|^2}{2\eta}-\Big(\frac1{2\eta}-\frac L2\Big)\|x_{t+1}-x_t\|^2 .
+\]
+与投影梯度是同一个三点不等式；令 $u=x^*$ 求和即得。\hfill$\square$
+
+%========================================
+\section{原始对偶方法}\label{sec:primal-dual}
+%========================================
+
+\begin{insight}[从“解 KKT 方程”到“迭代算法”]
+KKT 是一个方程 + 不等式系统。所有约束优化算法都可以看成在\textbf{以不同次序、不同精度}满足 KKT 的四组条件：
+\begin{center}
+\begin{tabular}{lcccc}
+\toprule
+方法 & 原始可行 & 对偶可行 & 互补松弛 & 驻点 \\
+\midrule
+投影梯度 & 始终保持 & — & — & 迭代逼近 \\
+单纯形 & 始终保持 & 迭代逼近 & 始终保持 & 始终保持 \\
+对偶上升 / 乘子法 & 迭代逼近 & 始终保持 & — & 每步精确 \\
+原始对偶内点 & 迭代逼近 & 始终保持 & 用 $\mu\to0$ 逼近 & 迭代逼近 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{insight}
+
+\subsection{对偶上升与对偶分解}
+
+\begin{blackboard}[算法]
+对 $\min f(x)$ s.t. $Ax=b$：
+\[
+x^{k+1}=\operatorname*{arg\,min}_x L(x,\nu^k),\qquad \nu^{k+1}=\nu^k+\alpha_k\,(Ax^{k+1}-b).
+\]
+\textbf{为什么是“上升”}：由 Danskin 定理，$\nabla q(\nu^k)=Ax^{k+1}-b$——约束残差就是对偶梯度。乘子按“违约多少就涨价多少”更新。
+
+\textbf{对偶分解}：若 $f(x)=\sum_if_i(x_i)$ 可分、约束 $\sum_iA_ix_i=b$ 耦合，则 $x$-步拆成 $N$ 个独立子问题，\textbf{可完全并行}；只有乘子（价格）需要广播。这就是“市场经济”：中央只定价，各方自己优化。
+\end{blackboard}
+
+\begin{example}[对偶上升的收敛]
+$\min\tfrac12x^2$ s.t. $x=1$。$x(\nu)=-\nu$，$q(\nu)=-\tfrac12\nu^2-\nu$，$q'(\nu)=-\nu-1$。迭代 $\nu_{k+1}+1=(1-\alpha)(\nu_k+1)$：$0<\alpha<2$ 时线性收敛到 $\nu^*=-1$，$x\to1$。
+\end{example}
+
+\textbf{缺点}：需要 $f$ 严格凸（否则 $\arg\min_xL$ 可能不存在或不唯一，如 LP 中 $L$ 对 $x$ 线性），步长难调，收敛慢。
+
+\subsection{罚函数 → 增广 Lagrangian（乘子法）}
+
+\begin{blackboard}[纯罚函数的困境]
+$\Phi_\rho(x)=f(x)+\tfrac\rho2\|h(x)\|^2$。例：$\min\tfrac12[(x_1-2)^2+x_2^2]$ s.t. $x_1=1$（解 $(1,0)$，$\nu^*=1$）。罚函数极小点
+\[
+x_{1,\rho}=1+\frac{1}{1+\rho},
+\]
+\textbf{有限 $\rho$ 永远不可行}；而 Hessian $\mathrm{diag}(1+\rho,1)$ 的条件数 $1+\rho\to\infty$——要可行就得病态。
+\end{blackboard}
+
+\begin{blackboard}[罚函数的可行性恢复：需要什么假设 $\bigstar$]
+一般二次罚函数 $\Phi_\rho(x)=f(x)+\frac\rho2\|h(x)\|^2+\frac\rho2\|[g(x)]_+\|^2$。若 $f$ 全局有下界 $f_{\inf}$、存在可行点 $\bar x$，且 $x_\rho$ 是 $\Phi_\rho$ 的\textbf{全局}最小点，则
+\[
+\frac\rho2\Big(\|h(x_\rho)\|^2+\|[g(x_\rho)]_+\|^2\Big)\le f(\bar x)-f_{\inf},
+\]
+即违反量 $O(\rho^{-1/2})$。再加有界与连续性，聚点可行且全局最优。“全局求解罚子问题”和“存在聚点”是实质假设，不能直接套到任意非凸局部求解器上。
+\end{blackboard}
+
+
+\begin{blackboard}[增广 Lagrangian 与乘子法（Hestenes–Powell）]
+\[
+L_\rho(x,\nu)=f(x)+\nu^Th(x)+\tfrac\rho2\|h(x)\|^2,
+\]
+\[
+x^{k+1}=\operatorname*{arg\,min}_xL_\rho(x,\nu^k),\quad \nu^{k+1}=\nu^k+\rho\,h(x^{k+1}).
+\]
+\textbf{为什么步长恰好取 $\rho$}：$x^{k+1}$ 满足 $\nabla f+\nabla h^T(\nu^k+\rho h(x^{k+1}))=0$，即 $\nabla f+\nabla h^T\nu^{k+1}=0$——更新后 $(x^{k+1},\nu^{k+1})$ 自动满足驻点条件，只剩原始可行性待收敛。
+
+同一例子：$\nu_{k+1}-1=\dfrac{\nu_k-1}{1+\rho}$。取 $\rho=1,\nu_0=0$：$x_1=1.5,1.25,1.125,\dots$，乘子 $0.5,0.75,0.875,\dots$；\textbf{条件数始终为 2}。乘子负责“记住”约束力，罚项只提供局部曲率，不必 $\rho\to\infty$。
+\end{blackboard}
+
+\subsection{ADMM：把乘子法拆开}
+
+\begin{blackboard}[问题形式与迭代]
+\[
+\min_{x,z}\ f(x)+g(z)\quad\text{s.t.}\quad Ax+Bz=c .
+\]
+增广 Lagrangian 交替（Gauss--Seidel 一轮）而非联合最小化（缩放形式，$u=\nu/\rho$）：
+\begin{align*}
+x^{k+1}&=\operatorname*{arg\,min}_x\ f(x)+\tfrac\rho2\|Ax+Bz^k-c+u^k\|^2,\\
+z^{k+1}&=\operatorname*{arg\,min}_z\ g(z)+\tfrac\rho2\|Ax^{k+1}+Bz-c+u^k\|^2,\\
+u^{k+1}&=u^k+Ax^{k+1}+Bz^{k+1}-c .
+\end{align*}
+\textbf{停止准则}：原始残差 $r^k=Ax^k+Bz^k-c$ 与对偶残差 $s^k=\rho A^TB(z^k-z^{k-1})$ 都足够小。
+\end{blackboard}
+
+\begin{example}[Lasso 与分布式一致性]
+\begin{itemize}
+\item \textbf{Lasso}：$\min\tfrac12\|Dx-y\|^2+\gamma\|z\|_1$ s.t. $x=z$。$x$-步是岭回归（可预分解 $D^TD+\rho I$），$z$-步是软阈值 $S_{\gamma/\rho}(x+u)$——每步都有闭式解。
+\item \textbf{一致性}：$\min\sum_{i=1}^Nf_i(x_i)$ s.t. $x_i=z$。每台机器独立解自己的 $x_i$，中心只做平均 $z=\overline{x+u}$。这是联邦学习/分布式训练中“局部更新 + 全局平均”结构的优化原型。
+\end{itemize}
+\end{example}
+
+\subsection{原始对偶梯度法：直接在鞍点上走}
+
+\begin{blackboard}[Arrow--Hurwicz / GDA]
+不精确求解子问题，而是同时对 $x$ 下降、对乘子上升（并投影到 $\lambda\ge0$）：
+\[
+x^{k+1}=x^k-\eta\nabla_xL(x^k,\lambda^k),\qquad
+\lambda^{k+1}=\big[\lambda^k+\eta\,g(x^k)\big]_+ .
+\]
+优点：每步只要一次梯度，适合大规模/随机设置（约束 RL、GAN 都是这一类）。
+\end{blackboard}
+
+\begin{example}[朴素同步更新会发散]
+最简单的双线性鞍点 $L(x,\nu)=x\nu$（即 $\min 0$ s.t. $x=0$）。同步 GDA：
+\[
+\begin{pmatrix}x_{k+1}\\\nu_{k+1}\end{pmatrix}=\begin{pmatrix}1&-\eta\\\eta&1\end{pmatrix}\begin{pmatrix}x_k\\\nu_k\end{pmatrix},
+\qquad \|(x,\nu)\|^2\ \text{每步乘以}\ 1+\eta^2 .
+\]
+\textbf{任意步长都发散}——向量场是纯旋转。补救：增广项（加曲率，变成乘子法）、extragradient / optimistic GD（“先看一步再走”）、交替更新、或对 $x$ 加强凸正则。\textbf{鞍点不会自动吸引梯度流}，这是 GAN 训练不稳定、约束 RL 乘子振荡的共同根源。
+\end{example}
+
+\begin{center}
+\begin{tikzpicture}[scale=0.9]
+\draw[->] (-2.5,0) -- (2.5,0) node[right] {$x$};
+\draw[->] (0,-2.5) -- (0,2.5) node[above] {$\nu$};
+\draw[myred, thick, -{Stealth}] plot[domain=0:12.5, samples=200, smooth] ({0.5*exp(0.1*\x)*cos(\x r)},{0.5*exp(0.1*\x)*sin(\x r)});
+\node[myred, font=\small] at (2.6,-2.0) {同步 GDA：向外螺旋};
+\fill (0,0) circle (1.6pt) node[below left] {鞍点};
+\end{tikzpicture}
+\end{center}
+
+\subsection{原始对偶内点法：对偶间隙就是 $m\mu$}\label{sec:pdipm}
+
+\begin{blackboard}[从障碍函数到扰动 KKT]
+上一节的障碍法求解 $\min\ t f(x)-\sum_i\log(-g_i(x))$。其驻点条件为
+\[
+\nabla f(x)+\sum_i\frac{1}{-t\,g_i(x)}\nabla g_i(x)=0 .
+\]
+令 $\lambda_i:=\dfrac{1}{-t\,g_i(x)}>0$，它就是一个\textbf{对偶可行}的乘子，且满足
+\[
+\boxed{\ -\lambda_ig_i(x)=\mu:=\tfrac1t\ }\qquad\text{（扰动的互补松弛）} .
+\]
+于是中心路径 $x^*(t)$ 就是把 KKT 中的 $\lambda_ig_i=0$ 换成 $\lambda_ig_i=-\mu$ 后的解。
+\end{blackboard}
+
+\begin{keypoint}[中心路径上的对偶间隙]
+因为 $x^*(t)$ 极小化 $L(\cdot,\lambda(t))$，由间隙分解恒等式：
+\[
+f(x^*(t))-q(\lambda(t))=-\sum_{i=1}^m\lambda_i g_i(x^*(t))=m\mu=\frac mt .
+\]
+\begin{itemize}
+\item 障碍参数 $\mu$ 有了精确含义：\textbf{每个约束分摊的对偶间隙}；
+\item 要 $\varepsilon$-最优，只需 $t\ge m/\varepsilon$——这就是内点法停止准则；
+\item “互补松弛的组合难度”（哪些约束活跃？$2^m$ 种）被光滑的 $\mu\to0$ 同伦取代，这正是内点法多项式复杂度的来源。
+\end{itemize}
+\end{keypoint}
+
+\begin{blackboard}[原始对偶内点法：对扰动 KKT 做 Newton]
+以 LP 为例（$\min c^Tx$, $Ax=b$, $x\ge0$，对偶松弛 $s$），扰动 KKT 残差
+\[
+r_\mu(x,\nu,s)=\begin{pmatrix}A^T\nu+s-c\\ Ax-b\\ XSe-\mu e\end{pmatrix}=0,\qquad X=\mathrm{diag}(x),\ S=\mathrm{diag}(s).
+\]
+每步：
+\begin{enumerate}
+\item 计算当前间隙 $\hat\mu=x^Ts/n$，设定目标 $\mu=\sigma\hat\mu$（$\sigma\in(0,1)$ 为中心化参数）；
+\item 解 Newton 方程
+$\begin{pmatrix}0&A^T&I\\A&0&0\\S&0&X\end{pmatrix}\begin{pmatrix}\Delta x\\\Delta\nu\\\Delta s\end{pmatrix}=-r_\mu$；
+\item 线搜索保持 $x>0,\ s>0$，更新。
+\end{enumerate}
+\textbf{与纯障碍法的区别}：原始、对偶变量同时作 Newton 步，不必在每个 $t$ 上把内层解到收敛；$x$ 不必一开始可行（不可行内点法）。实践中 Mehrotra 预测-校正版本通常 20--50 次迭代收敛，几乎与规模无关，主要代价是每步一次稀疏线性方程组求解。
+\end{blackboard}
+
+\begin{center}
+\begin{tikzpicture}[scale=1.0]
+\draw[thick, fill=myblue!8] (0,0) -- (4,0) -- (5,2) -- (3,3.6) -- (0.4,2.6) -- cycle;
+\draw[mygreen!60!black, very thick, -{Stealth}] plot[smooth] coordinates {(2.2,1.5) (2.9,1.9) (3.5,2.5) (3.85,2.95) (3.0,3.58)};
+\node[mygreen!50!black, font=\small] at (2.0,1.15) {解析中心 ($\mu=\infty$)};
+\fill (2.2,1.5) circle (1.5pt);
+\fill[myred] (3,3.6) circle (2pt) node[above] {$x^*$ ($\mu=0$)};
+\draw[myorange, dashed, thick] (0,0) -- (4,0) -- (5,2) -- (3,3.6);
+\node[myorange, font=\small, align=left] at (7.2,0.8) {单纯形：沿顶点走};
+\node[mygreen!50!black, font=\small, align=left] at (7.2,2.2) {内点：沿中心路径\\间隙 $= m\mu$ 单调下降};
+\end{tikzpicture}
+\end{center}
+
+%========================================
+\section{机器学习视角：凸优化与对偶的现代应用}
+%========================================
+
+\begin{blackboard}[机器学习 = 优化]
+\[
+\min_\theta\ \underbrace{\frac1n\sum_{i=1}^n\ell(f_\theta(x_i),y_i)}_{\text{经验风险}}+\underbrace{\lambda R(\theta)}_{\text{正则化}}
+\]
+\begin{center}
+\begin{tabular}{c|c|c}
+模型 & 损失 $\ell$ & 正则 $R$ \\ \hline
+线性回归 & $(y-w^Tx)^2$ & $\|w\|_2^2$（岭回归） \\
+Logistic 回归 & $\log(1+e^{-yw^Tx})$ & $\|w\|_2^2$ 或 $\|w\|_1$ \\
+SVM & $\max(0,1-yw^Tx)$ & $\|w\|_2^2$ \\
+神经网络 & 交叉熵 & $\|W\|_F^2$（weight decay）
+\end{tabular}
+\end{center}
+\end{blackboard}
+
+\begin{blackboard}[凸 vs 非凸机器学习]
+\begin{center}
+\begin{tabular}{c|c|c}
+ & \textbf{凸} & \textbf{非凸} \\ \hline
+模型 & 线性/Logistic 回归、SVM、Lasso & 神经网络、矩阵分解 \\
+优点 & 全局最优保证、理论完善 & 表达能力强 \\
+缺点 & 表达能力有限 & 局部最优、理论不完善 \\
+方法 & 内点法、坐标下降 & SGD、Adam
+\end{tabular}
+\end{center}
+\textbf{现代发现}：深度网络的损失景观有特殊结构——过参数化带来大量全局最优；高维中鞍点多、坏局部极小少；SGD 有隐式正则，偏好平坦解。这是第二、三部分课程的主题。
+\end{blackboard}
+
+\begin{blackboard}[凸优化思想在深度学习中的位置]
+\begin{enumerate}
+\item \textbf{正则化 = 约束}：$\min\text{Loss}+\lambda\|w\|^2$ 与 $\min\text{Loss}$ s.t. $\|w\|\le R$ 对应，$\lambda$ 就是范数预算的影子价格。
+\item \textbf{对偶是核方法的核心}：SVM 对偶 $\max_\alpha\sum_i\alpha_i-\frac12\sum_{ij}\alpha_i\alpha_jy_iy_jK(x_i,x_j)$ 只依赖内积——核技巧完全依赖对偶形式。
+\item \textbf{KKT 残差 → 收敛检验}：即使用 SGD，也可以用 KKT / 梯度映射残差判断是否收敛。
+\end{enumerate}
+\begin{center}
+\begin{tabular}{c|c}
+\textbf{非凸问题} & \textbf{其中的凸子问题} \\ \hline
+神经网络训练 & 固定特征后最后一层 \\
+EM 算法 & M-step \\
+矩阵分解 & 固定一个因子 \\
+强化学习 & 策略评估是线性方程 \\
+对抗训练 & 内层 max 有时是凸的
+\end{tabular}
+\end{center}
+\textbf{启示}：理解凸优化 = 理解复杂系统的“积木块”。
+\end{blackboard}
+
+%========================================
+\section{机器学习中的 Lagrange 对偶}\label{sec:ml-dual}
+%========================================
+
+\subsection{约束强化学习：拉格朗日松弛 + 原始对偶}
+
+\begin{blackboard}[CMDP]
+\[
+\max_\pi\ J_R(\pi)=\mathbb{E}_\pi\Big[\sum_t\gamma^tr_t\Big]\quad\text{s.t.}\quad J_C(\pi)=\mathbb{E}_\pi\Big[\sum_t\gamma^tc_t\Big]\le d .
+\]
+例：机器人到达目标（回报）但累计碰撞代价不超过 $d$；电网调度中收益最大但越限风险受控；疏散路径规划中通行效率最高但拥堵/风险受限。
+
+\textbf{拉格朗日松弛}：$\mathcal L(\pi,\lambda)=J_R(\pi)-\lambda\,(J_C(\pi)-d)$，
+\[
+\pi^{k+1}\leftarrow\text{对奖励 } r-\lambda^kc \text{ 做若干步策略梯度 (PPO)},
+\]
+\[
+\lambda^{k+1}=\big[\lambda^k+\eta\,(\hat J_C(\pi^{k+1})-d)\big]_+ .
+\]
+\begin{itemize}
+\item 在占用度量（上一节的对偶 LP）中，$J_R,J_C$ 都是 $\mu$ 的\emph{线性}函数，CMDP 是一个 LP，\textbf{强对偶成立}（尽管对 $\pi$ 的参数化非凸）——这是原始对偶方法在约束 RL 中有理论依据的原因。
+\item 实践现象：乘子 $\lambda$ 振荡、约束反复被违反——正是上节 GDA 的旋转动力学。常用补救：PID-Lagrangian（对残差加积分/微分项）、乘子更新慢时间尺度、增广项。
+\end{itemize}
+\end{blackboard}
+
+\subsection{RLHF 的 KL 约束与 DPO}
+
+\begin{blackboard}[KL 约束下的最优策略]
+对每个提示 $x$：
+\[
+\max_\pi\ \mathbb{E}_{y\sim\pi}[r(x,y)]\quad\text{s.t.}\quad \mathrm{KL}(\pi\,\|\,\pi_{\text{ref}})\le\varepsilon,\quad\sum_y\pi(y)=1 .
+\]
+Lagrangian（KL 乘子 $\beta\ge0$，归一化乘子 $\nu$）对 $\pi(y)$ 求导：
+\[
+r(x,y)-\beta\Big(\log\frac{\pi(y)}{\pi_{\text{ref}}(y)}+1\Big)-\nu=0
+\ \Longrightarrow\
+\pi^*(y|x)=\frac{1}{Z(x)}\pi_{\text{ref}}(y|x)\exp\!\Big(\frac{r(x,y)}{\beta}\Big).
+\]
+\begin{itemize}
+\item 实践中的 “KL 系数 $\beta$” 就是 KL 预算的\textbf{影子价格}：$\beta$ 大 $\iff$ 预算 $\varepsilon$ 紧。
+\item \textbf{DPO}：反解 $r=\beta\log\frac{\pi^*}{\pi_{\text{ref}}}+\beta\log Z$，代入 Bradley--Terry 偏好模型，$Z$ 在成对差中消掉，得到只含策略的损失。DPO 的整个推导就是“KKT 驻点条件 + 变量替换”。
+\end{itemize}
+\end{blackboard}
+
+\subsection{其他你会反复遇到的对偶}
+
+\begin{itemize}
+\item \textbf{TRPO}：$\max$ 替代目标 s.t. 平均 KL $\le\delta$；对约束做二阶近似后的 KKT 给出自然梯度方向 $F^{-1}g$ 与步长 $\sqrt{2\delta/g^TF^{-1}g}$。PPO 的 clip 可看作把这个约束“软化”。
+\item \textbf{最优传输 / Sinkhorn}：熵正则 OT 的对偶是无约束凹问题，Sinkhorn 迭代恰是对两组对偶变量的交替精确最大化（块坐标对偶上升），全是矩阵-向量乘，GPU 友好。
+\item \textbf{MoE 负载均衡}：“每个专家负载 $\le$ 容量”是约束；无辅助损失的负载均衡方法中给每个专家维护一个偏置并按“超载就降、空闲就升”更新——这就是对偶上升，偏置就是乘子（第 MoE 讲详谈）。
+\item \textbf{范数约束优化器}：在给定范数球内找最陡下降方向 $\max_{\|\Delta\|\le\eta}\langle G,\Delta\rangle$，其解由对偶范数给出：$\ell_2\to$ 归一化梯度，$\ell_\infty\to$ sign（Adam 的极限），谱范数 $\to$ $UV^T$（Muon）。\textbf{“选什么范数”决定了优化器}，这条线贯穿后续 Muon 一讲。
+\end{itemize}
+
+\begin{gpubox}[为什么对偶在 GPU 时代更重要]
+\begin{itemize}
+\item 对偶分解 / ADMM / Sinkhorn 把耦合问题拆成大量\textbf{独立、同构}的子问题，天然 batch 化；
+\item 原始对偶梯度只需梯度和逐元素投影，没有大规模线性方程组，适合 GPU 上的随机训练；
+\item 内点法每步解一个 KKT 线性系统，精度极高但难以在 GPU 上随机化——小而精用内点法，大而糙用一阶原始对偶法。
+\end{itemize}
+\end{gpubox}
+
+%========================================
+\section{如何报告一个约束优化结果}
+%========================================
+
+\begin{blackboard}[分别报告四类残差]
+对近似解 $(x,\lambda,\nu)$：
+\[
+r_{\rm feas}=\max\{\|h(x)\|,\ \|[g(x)]_+\|\},\qquad r_{\rm stat}=\|\nabla_xL(x,\lambda,\nu)\|,
+\]
+\[
+r_{\rm dual}=\|[-\lambda]_+\|,\qquad r_{\rm comp}=\|(\lambda_ig_i(x))_{i=1}^m\| .
+\]
+\begin{itemize}
+\item 不同残差单位不同，要按问题尺度归一化。约束乘以常数 $c>0$，乘子要除以 $c$ 才是同一约束力——比较乘子或容差时记住尺度。
+\item \textbf{凸问题}：若能构造真正的原始可行点与对偶可行点，\textbf{对偶间隙} $f(x)-q(\lambda,\nu)$ 就是直接可解释的 $\varepsilon$-最优证书。
+\item \textbf{非凸问题}：小 KKT 残差不是全局最优证书，也未必给出小目标差；转成距离或目标误差需要额外的误差界或二阶正则性。
+\end{itemize}
+\end{blackboard}
+
+\begin{keypoint}[为什么本讲把 KKT 放在中心]
+KKT 连接三层内容：\textbf{最优性条件}告诉我们应该求什么；\textbf{乘子与对偶}告诉我们怎样验证和解释结果；\textbf{投影、近端、增广 Lagrangian、内点}把这些条件变成迭代。后面研究非凸神经网络训练时，也要保留“必要条件 $\ne$ 充分条件”的判断习惯。
+\end{keypoint}
+
+%========================================
+\section{本讲总结与思考题}
+%========================================
+
+\begin{keypoint}[一条主线]
+\begin{center}
+\begin{tikzpicture}[node distance=0.55cm and 0.35cm, every node/.style={font=\footnotesize}]
+\node[draw, rounded corners, fill=myred!8, align=center] (a) {复杂性\\有的问题不可解/NP 难};
+\node[draw, rounded corners, fill=myblue!8, align=center, right=of a] (b) {凸性\\局部=全局\\多项式可解};
+\node[draw, rounded corners, fill=mygreen!10, align=center, right=of b] (c) {Lagrange/KKT\\最优性 = 力平衡};
+\node[draw, rounded corners, fill=myorange!12, align=center, right=of c] (d) {对偶\\下界、证书\\影子价格};
+\node[draw, rounded corners, fill=mypurple!8, align=center, below=0.9cm of c] (e) {原始对偶算法\\乘子法 / ADMM / GDA / 内点};
+\node[draw, rounded corners, fill=gpugreen!12, align=center, below=0.9cm of d] (f) {ML 中的乘子\\约束 RL、KL 系数、MoE 偏置};
+\draw[-{Stealth}, thick] (a) -- (b); \draw[-{Stealth}, thick] (b) -- (c); \draw[-{Stealth}, thick] (c) -- (d);
+\draw[-{Stealth}, thick] (c) -- (e); \draw[-{Stealth}, thick] (d) -- (f); \draw[-{Stealth}, thick] (e) -- (f);
+\end{tikzpicture}
+\end{center}
+\begin{enumerate}
+\item \textbf{KKT 四条件}：原始可行、对偶可行、互补松弛、驻点。凸问题中充分，凸 + Slater 时充要；非凸时需约束资格且仅为必要条件。
+\item \textbf{弱对偶永远成立}，强对偶需要凸性 + 约束资格；对偶间隙 $f(x)-q(\lambda)$ 是可验证的 $\varepsilon$-最优证书。
+\item \textbf{乘子 = 影子价格}：$\lambda^*=-\partial p^*/\partial u$；注意单位。
+\item \textbf{算法 = 以不同次序满足 KKT}：单纯形（组合地猜活跃集）、内点（$\lambda_ig_i=-\mu$，间隙 $=m\mu$）、乘子法（乘子记住约束力，罚项只提供曲率）、GDA（便宜但可能旋转发散）。
+\item \textbf{ML 里到处是乘子}：weight decay、KL 系数 $\beta$、约束 RL 的 $\lambda$、SVM 的 $\alpha$、MoE 的负载偏置。
+\end{enumerate}
+\end{keypoint}
+
+\begin{blackboard}[思考题]
+\begin{enumerate}
+\item \textbf{（KKT 手算）} 求解 $\min x_1^2+2x_2^2$ s.t. $x_1+x_2\ge1,\ x_2\le 0.2$。先猜活跃集，再回代核验；画出 $p^*$ 关于第二个约束右端的函数并验证斜率等于乘子。
+\item \textbf{（约束资格）} 构造一个二维凸问题，最优点处 LICQ 不成立但 KKT 仍成立；再构造一个 KKT 不成立的例子。两者区别在哪？
+\item \textbf{（对偶推导）} 推导 $\min\|x\|_1$ s.t. $Ax=b$ 的对偶问题（答：$\max b^T\nu$ s.t. $\|A^T\nu\|_\infty\le1$），并说明“对偶范数”从哪里来。
+\item \textbf{（间隙证书）} 对软间隔 SVM，给定任意 $w,b$ 与任意 $0\le\alpha\le C$、$y^T\alpha=0$，写出一个可计算的对偶间隙上界，并用它设计一个停止准则。
+\item \textbf{（乘子法）} 对 $\min\tfrac12x^TQx$ s.t. $a^Tx=1$（$Q\succ0$），推导乘子法中 $\nu_k$ 的误差递推式，证明对任意 $\rho>0$ 线性收敛，并给出收敛因子关于 $\rho$ 与 $a^TQ^{-1}a$ 的表达式。
+\item \textbf{（GDA 动力学）} 对 $L(x,\nu)=\tfrac{\epsilon}{2}x^2+x\nu$ 分析同步 GDA 的迭代矩阵特征值，求使其收敛的 $(\eta,\epsilon)$ 区域；再分析 extragradient。
+\item \textbf{（RL 对偶）} 对机器维护 MDP，用 CVXPY 解值函数 LP 与占用度量 LP，验证强对偶并读出最优策略；把“差”状态的维护成本从 $-4$ 改成 $-9$，观察哪个 $\mu(s,a)$ 发生了跳变。
+\item \textbf{（内点间隙）} 对 LP $\min c^Tx$, $Ax=b$, $x\ge0$，证明中心路径上 $c^Tx(\mu)-b^T\nu(\mu)=n\mu$，并据此说明为何内点法的迭代次数只依赖 $\log(1/\varepsilon)$ 与 $\sqrt n$。
+\end{enumerate}
+\end{blackboard}
+
+\begin{blackboard}[阅读]
+\begin{itemize}
+\item Boyd \& Vandenberghe, \emph{Convex Optimization}, 第 5 章（对偶）、第 11 章（内点法）。
+\item Nocedal \& Wright, \emph{Numerical Optimization}, 第 12 章（约束优化理论）、第 17 章（增广 Lagrangian）。
+\item Boyd et al., \emph{Distributed Optimization and Statistical Learning via ADMM}, 2011.
+\item Altman, \emph{Constrained Markov Decision Processes}, 1999；Rafailov et al., DPO, 2023。
+\end{itemize}
+\end{blackboard}
+
+\subsection{习题与解答要点 $\bigstar$}
+
+\begin{blackboard}[习题]
+\begin{enumerate}[label=\textbf{习题 \arabic*.}, leftmargin=4.2em]
+\item \textbf{（基础 KKT）} 考虑 $\min x^2$ s.t. $x\ge2$。写出 KKT 条件，求最优解与乘子，验证互补松弛。
+\item \textbf{（弱对偶、符号与零间隙）} $\min_x\tfrac12x^2$ s.t. $x\ge a$。推导对偶函数，对 $a>0,\ a=0,\ a<0$ 分别给出原始解、乘子和最优值。为什么活跃约束可以有零乘子？
+\item \textbf{（预算问题的活跃集）} 对预算投影例题取 $b=1/2,2,4$，写出原始解、三个乘子和最优值并核验 KKT。在 $b=2$ 附近预算增加 $0.02$，比较影子价格的一阶预测与精确改善量。
+\item \textbf{（资格条件失败时失去什么）} 甲：$\min x$ s.t. $x^2\le0$；乙：$\min x^2$ s.t. $x^2\le0$。判断最优点、Slater、LICQ、KKT 乘子是否存在与唯一。说明“LICQ 失败所以 KKT 不成立”为何不是合法推理。
+\item \textbf{（球约束与单位）} 对任意 $z\ne0$、$R>0$，求 $\min\frac12\|x-z\|^2$ s.t. $\|x\|^2\le R^2$ 的解与乘子，分 $\|z\|<R,=R,>R$ 讨论；改写为 $\|x\|\le R$ 后求新乘子并验证链式法则。
+\item \textbf{（投影驻点与非凸反例）} $C=[-1,1]$，$f(x)=-x^2$。计算 $G_\eta(x)$ 并求所有零点，比较其局部性质。
+\item \textbf{（近端更新）} 对 $z=(0.1,-0.8,1.4)$、$\eta\tau=0.3$ 计算 $\ell_1$ 近端；取 $r=I_C$，从近端最优性条件恢复投影变分不等式。
+\item \textbf{（罚函数 vs 增广 Lagrangian）} 对例 $\min\frac12[(x_1-2)^2+x_2^2]$ s.t. $x_1=1$：纯罚函数要可行误差 $\le10^{-3}$ 需多大 $\rho$、条件数多少？固定 $\rho=1$、$\nu_0=0$ 的乘子法要几步？
+\item \textbf{（SVM）} 若所有样本都正确分类且远离边界，会有多少支持向量？用互补松弛解释。
+\item \textbf{（实验）} 对 $n=1000,5000,10000,50000$ 的 QP，分别用 CVXPY 内点法与 GPU 梯度下降求解，画“规模–时间”曲线。何时 GPU 开始占优？
+\end{enumerate}
+\end{blackboard}
+
+\begin{blackboard}[解答要点]
+\textbf{1.} $g=2-x\le0$；$2x-\lambda=0$；$x^*=2,\ \lambda^*=4$；$\lambda^*(2-x^*)=0$ \checkmark。
+
+\textbf{2.} $L=x^2/2+\lambda(a-x)$，$x=\lambda$，$q(\lambda)=a\lambda-\lambda^2/2$，$\lambda\ge0$。$x^*=\lambda^*=\max(a,0)$，$p^*=\frac12\max(a,0)^2$。$a=0$ 时约束活跃但乘子为 0；$a<0$ 时约束松弛，乘子也为 0。
+
+\textbf{3.} $b=1/2$：$x^*=(1/2,0)$，$(\lambda,\alpha_1,\alpha_2)=(3/2,0,1/2)$，$p^*=13/8$。$b=2$：$x^*=(3/2,1/2)$，$(1/2,0,0)$，$p^*=1/4$。$b=4$：$x^*=(2,1)$，乘子全 0。一阶预测改善 $0.5\times0.02=0.01$，精确改善 $0.25-0.98^2/4=0.0099$，差为二阶项；跨越活跃区间时乘子会变，不能用单个导数外推。
+
+\textbf{4.} 两者唯一可行点都是 0，Slater 与 LICQ 都不成立。甲无 KKT 乘子；乙目标梯度在 0 为 0，任意 $\lambda\ge0$ 都满足驻点，乘子无穷多。资格条件是充分假设，不能倒用。
+
+\textbf{5.} $\|z\|\le R$：$x^*=z,\ \lambda^*=0$（等号时活跃但乘子为 0）。$\|z\|>R$：$x^*=Rz/\|z\|$，$\lambda^*=\frac12(\|z\|/R-1)$。写成 $\|x\|-R\le0$ 时乘子 $\tilde\lambda=\|z\|-R=2R\lambda^*$。
+
+\textbf{6.} $G_\eta(x)=[x-\Pi_{[-1,1]}((1+2\eta)x)]/\eta$，零点 $-1,0,1$。端点目标 $-1$ 为全局最小；$0$ 是严格局部极大。一阶投影驻点无法区分三者。
+
+\textbf{7.} 软阈值得 $(0,-0.5,1.1)$。$\partial I_C(p)$ 是法锥 $N_C(p)=\{v:\langle v,u-p\rangle\le0\ \forall u\in C\}$，近端条件 $z-p\in N_C(p)$ 即投影变分不等式。
+
+\textbf{8.} 纯罚残差 $1/(1+\rho)$，需 $\rho\ge999$，条件数 $\ge1000$。乘子法 $\rho=1$：$x_{1,k}-1=2^{-k}$，10 步后 $2^{-10}<10^{-3}$，每个子问题条件数始终为 2。
+
+\textbf{9.} 所有样本 $y_i(w^Tx_i+b)>1$ 不可能同时成立于最优解——否则可缩小 $\|w\|$；最优解处至少有一个正类与一个负类样本落在间隔边界上，故至少 2 个支持向量，其余 $\alpha_i=0$。
+
+\textbf{10.} 开放实验题：小规模内点法秒解；规模上去后每步 $O(n^3)$ 的 KKT 线性系统成为瓶颈，GPU 一阶方法反超。
+\end{blackboard}

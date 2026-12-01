@@ -6,21 +6,22 @@
 
 | 讲次 | 讲义 | 理论 / 实验学时 | 主要内容 |
 |---|---|---:|---|
-| 1 | [凸优化与下降方法](lecture01_convex.pdf) | 4 / 0 | 凸性、光滑性、GD 证明、二次谱、阻尼 Newton、预条件与最小范数解 |
+| 1 | [优化的难与易：复杂性、凸性与对偶](lecture01_first_class/)（[精简版](lecture01_first_class/first_class_short.pdf) / [完整版](lecture01_first_class/first_class_full.pdf)） | 4 / 0 | 课程总述与考核；图灵机、停机、P/NP、算法思想；凸性、GD 收敛、单纯形与内点；Lagrange、KKT、对偶间隙 |
 | 2 | [对偶、KKT 与约束优化](lecture02_kkt.pdf) | 3 / 0 | 弱/强对偶、Slater、LICQ、KKT 必要/充分性、活跃集、影子价格、投影/近端、增广 Lagrangian |
 | 3 | [随机优化、动量与非凸收敛](lecture03_stochastic.pdf) | 2 / 1 | 条件无偏性、精确随机递推、均值/均方稳定、SGD 驻点界、Heavy Ball、batch 缩放 |
 | 4 | [预条件、自适应优化与矩阵更新](lecture04_optimizers.pdf) | 1.5 / 1.5 | 对偶范数、Adam/AdamW、谱范数球、polar、Muon、Newton–Schulz、RMS 与数据方向 |
 | 5 | [参数化、有效几何与跨宽度迁移](lecture05_parameterization.pdf) | 1.5 / 1.5 | 有效核、目标方向、矩阵分解、NTK、两层 mean-field/μP 尺度、宽度实验、隐式偏好 |
 
-**[下载83页五讲合订本](course_notes.pdf)**。五份独立 PDF 分别为16、17、16、18、24页（含封面、目录和文献）。每讲均包含学习目标、推导、手算例题、习题与解答要点。五讲共有 **25 个完整例题、32 道习题**；选读部分供课后复习，不要求在课堂逐页讲完。课堂取舍见 [TEACHING_GUIDE.md](TEACHING_GUIDE.md)。
+第1讲为独立讲义（精简版 55 页、完整版 133 页，见 [lecture01_first_class](lecture01_first_class/)）。**[第2–5讲合订本](course_notes.pdf)**；四份独立 PDF 分别为17、16、18、24页（含封面、目录和文献）。每讲均包含学习目标、推导、手算例题、习题与解答要点。选读部分供课后复习，不要求在课堂逐页讲完。课堂取舍见 [TEACHING_GUIDE.md](TEACHING_GUIDE.md)。
 
 ## 文件结构
 
 | 路径 | 用途 |
 |---|---|
-| `lecture01_convex.pdf` … `lecture05_parameterization.pdf` | 五份独立讲义，分别附参考文献 |
-| `course_notes.pdf` | 统一编号、目录和参考文献的合订本 |
-| `chapters/lecture01.tex` … `chapters/lecture05.tex` | 五讲正文，可直接修改 |
+| `lecture01_first_class/` | 第1讲：精简版与完整版 PDF 及 LaTeX 源码（ctexart） |
+| `lecture02_kkt.pdf` … `lecture05_parameterization.pdf` | 第2–5讲独立讲义，分别附参考文献 |
+| `course_notes.pdf` | 第2–5讲合订本（统一编号、目录和参考文献） |
+| `chapters/lecture02.tex` … `chapters/lecture05.tex` | 第2–5讲正文，可直接修改 |
 | `lecture*.tex`、`course_notes.tex` | 单讲与合订本编译入口 |
 | `preamble.tex`、`frontmatter.tex`、`references.bib` | 共享排版、课程说明、原始文献 |
 | `notebooks/` | 三个交互实验入口 |

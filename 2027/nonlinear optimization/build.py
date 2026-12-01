@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compile the five handouts and the combined book with XeLaTeX/latexmk."""
+"""Compile lectures 2-5 and the combined book with XeLaTeX/latexmk."""
 from __future__ import annotations
 import argparse
 import os
@@ -10,13 +10,13 @@ import sys
 
 ROOT = Path(__file__).resolve().parent
 TARGETS = [
-    "lecture01_convex", "lecture02_kkt", "lecture03_stochastic",
+    "lecture02_kkt", "lecture03_stochastic",
     "lecture04_optimizers", "lecture05_parameterization", "course_notes",
 ]
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("targets", nargs="*", help="Target stems; default: all six PDFs.")
+    parser.add_argument("targets", nargs="*", help="Target stems; default: all five PDFs.")
     parser.add_argument("--tex-support", type=Path, default=None,
                         help="Optional directory containing unpacked xeCJK/Fandol for a minimal TeX installation.")
     args = parser.parse_args()

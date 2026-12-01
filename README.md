@@ -8,14 +8,13 @@
 
 | 讲次 | 主题 | PDF |
 |---|---|---|
-| 0 | 第一课：优化的难与易（课程总述、复杂性、凸性与对偶） | [精简版](2027/nonlinear%20optimization/lecture00_first_class/first_class_short.pdf) · [完整版](2027/nonlinear%20optimization/lecture00_first_class/first_class_full.pdf) |
-| 1 | 凸优化与下降方法 | [第一讲](2027/nonlinear%20optimization/lecture01_convex.pdf) |
+| 1 | 优化的难与易：复杂性、凸性与对偶 | [精简版](2027/nonlinear%20optimization/lecture01_first_class/first_class_short.pdf) · [完整版](2027/nonlinear%20optimization/lecture01_first_class/first_class_full.pdf) |
 | 2 | 对偶、KKT 与约束优化 | [第二讲](2027/nonlinear%20optimization/lecture02_kkt.pdf) |
 | 3 | 随机优化、动量与非凸收敛 | [第三讲](2027/nonlinear%20optimization/lecture03_stochastic.pdf) |
 | 4 | 预条件、自适应优化与矩阵更新 | [第四讲](2027/nonlinear%20optimization/lecture04_optimizers.pdf) |
 | 5 | 参数化、有效几何与跨宽度迁移 | [第五讲](2027/nonlinear%20optimization/lecture05_parameterization.pdf) |
 
-- **[五讲合订本](2027/nonlinear%20optimization/course_notes.pdf)**：推导、例题、习题与解答、参考文献。
+- **[第2–5讲合订本](2027/nonlinear%20optimization/course_notes.pdf)**：推导、例题、习题与解答、参考文献。
 - **[课程使用说明](2027/nonlinear%20optimization/README.md)**：内容索引、环境准备与编译方法。
 - **[授课建议](2027/nonlinear%20optimization/TEACHING_GUIDE.md)**：课堂核心、课后选读与实验安排。
 - **[交互实验](2027/nonlinear%20optimization/notebooks/)** / **[实验脚本](2027/nonlinear%20optimization/experiments/)**。
